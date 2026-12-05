@@ -6421,113 +6421,222 @@ async function jwtVerify(jwt, key, options) {
 }
 
 // src/api/_lib/helpers.js
+var HttpError = class extends Error {
+  constructor(status, message2) {
+    super(message2);
+    this.status = status;
+  }
+};
 function getDb(env) {
   if (!env.DATABASE_URL) throw new Error("DATABASE_URL no configurada");
   return Ys(env.DATABASE_URL);
 }
+var schemaPromise = null;
+function ensureSchema(sql) {
+  if (!schemaPromise) {
+    schemaPromise = (async () => {
+      const stmts = [
+        sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS permisos VARCHAR(20) DEFAULT 'vendedor'`,
+        sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS apellido VARCHAR(100) DEFAULT ''`,
+        sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS cedula VARCHAR(20) DEFAULT ''`,
+        sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS compartir_datos BOOLEAN DEFAULT false`,
+        sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS compartir_cotizaciones BOOLEAN DEFAULT false`,
+        sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS compartir_clientes BOOLEAN DEFAULT false`,
+        sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS compartir_con JSONB DEFAULT '[]'`,
+        sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS modulos_config JSONB DEFAULT '{"notas":true,"calculadora":true,"cotizaciones":true}'::jsonb`,
+        // Se incrementa al cambiar la contraseña → invalida los tokens anteriores
+        sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS token_version INTEGER DEFAULT 0`,
+        sql`ALTER TABLE notes ADD COLUMN IF NOT EXISTS meta JSONB DEFAULT '{}'::jsonb`,
+        sql`CREATE TABLE IF NOT EXISTS electrical_projects (
+              id SERIAL PRIMARY KEY, user_id INTEGER, nombre TEXT NOT NULL, cliente TEXT, ubicacion TEXT,
+              tipo TEXT DEFAULT 'residencial', temp_f TEXT DEFAULT '1.0', sistema TEXT DEFAULT '120',
+              cargas JSONB NOT NULL DEFAULT '[]', created_at TIMESTAMPTZ DEFAULT NOW(), updated_at TIMESTAMPTZ DEFAULT NOW())`,
+        // Límite de intentos (login / registro / reset)
+        sql`CREATE TABLE IF NOT EXISTS login_attempts (
+              id BIGSERIAL PRIMARY KEY, clave VARCHAR(255) NOT NULL, creado_en TIMESTAMPTZ DEFAULT NOW())`,
+        sql`CREATE INDEX IF NOT EXISTS idx_login_attempts_clave ON login_attempts(clave, creado_en)`,
+        // Numeración de cotizaciones sin colisiones
+        sql`CREATE SEQUENCE IF NOT EXISTS cotizacion_seq`
+      ];
+      for (const s of stmts) {
+        try {
+          await s;
+        } catch (e) {
+          console.error("[schema]", e.message);
+        }
+      }
+    })().catch((e) => {
+      schemaPromise = null;
+      throw e;
+    });
+  }
+  return schemaPromise;
+}
 function getSecret(env) {
-  return new TextEncoder().encode(env.JWT_SECRET || "secreto-dev-cambiame");
+  const s = env.JWT_SECRET;
+  if (!s || s.length < 32) {
+    throw new Error("JWT_SECRET no configurada o demasiado corta (m\xEDnimo 32 caracteres)");
+  }
+  return new TextEncoder().encode(s);
 }
 async function getUser(request, env) {
   try {
-    const auth = request.headers.get("authorization") || "";
-    const token = auth.replace("Bearer ", "").trim();
-    if (!token) return null;
-    const { payload } = await jwtVerify(token, getSecret(env));
-    return payload;
-  } catch {
+    const m2 = /^Bearer\s+(.+)$/i.exec(request.headers.get("authorization") || "");
+    if (!m2) return null;
+    const { payload } = await jwtVerify(m2[1].trim(), getSecret(env), { algorithms: ["HS256"] });
+    if (!Number.isSafeInteger(payload.id)) return null;
+    const sql = getDb(env);
+    await ensureSchema(sql);
+    const rows = await sql`
+      SELECT id, nombre, email, rol, COALESCE(permisos,'vendedor') AS permisos,
+             COALESCE(token_version,0) AS tv
+      FROM usuarios WHERE id=${payload.id} AND activo=true`;
+    if (!rows.length) return null;
+    const u = rows[0];
+    if ((payload.tv ?? 0) !== u.tv) return null;
+    return {
+      id: u.id,
+      nombre: u.nombre,
+      email: u.email,
+      rol: u.rol,
+      permisos: u.permisos,
+      isAdmin: u.rol === "admin" || u.permisos === "admin"
+    };
+  } catch (e) {
+    if (/JWT_SECRET/.test(e.message)) console.error("[auth]", e.message);
     return null;
   }
 }
-var corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET,POST,PUT,DELETE,OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type,Authorization"
-};
+var DUMMY_HASH = `pbkdf2:${"00".repeat(16)}:${"00".repeat(32)}`;
+function text(v2, max, label = "Campo") {
+  if (v2 == null) return "";
+  const s = String(v2).trim();
+  if (s.length > max) throw new HttpError(400, `${label} demasiado largo (m\xE1x. ${max} caracteres)`);
+  return s;
+}
+function toInt(v2) {
+  let n = null;
+  if (typeof v2 === "number") n = v2;
+  else if (typeof v2 === "string" && /^\d{1,15}$/.test(v2.trim())) n = Number(v2.trim());
+  return Number.isSafeInteger(n) && n > 0 ? n : null;
+}
+function toNum(v2, min, max, def = 0) {
+  const n = Number.parseFloat(v2);
+  if (!Number.isFinite(n)) return def;
+  return Math.min(max, Math.max(min, n));
+}
+function needInt(v2, msg = "ID inv\xE1lido") {
+  const n = toInt(v2);
+  if (!n) throw new HttpError(400, msg);
+  return n;
+}
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { "Content-Type": "application/json", ...corsHeaders }
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff"
+    }
   });
 }
 function cors204() {
-  return new Response(null, { status: 204, headers: corsHeaders });
+  return new Response(null, { status: 204 });
+}
+function fail(tag2, err) {
+  if (err instanceof HttpError) return json({ error: err.message }, err.status);
+  if (err && err.code === "23505") return json({ error: "El registro ya existe (valor duplicado)" }, 409);
+  if (err && err.code === "23503") return json({ error: "Referencia inv\xE1lida (registro relacionado no existe)" }, 400);
+  if (err && err.code === "22003") return json({ error: "Un valor num\xE9rico est\xE1 fuera de rango" }, 400);
+  console.error(`[${tag2}]`, err);
+  return json({ error: "Error interno del servidor" }, 500);
 }
 async function parseBody(request) {
   try {
-    return await request.json();
-  } catch {
+    const raw = await request.text();
+    if (raw.length > 1e6) throw new HttpError(413, "Petici\xF3n demasiado grande");
+    const b = JSON.parse(raw);
+    return b && typeof b === "object" && !Array.isArray(b) ? b : {};
+  } catch (e) {
+    if (e instanceof HttpError) throw e;
     return {};
   }
 }
 
 // src/api/materials/index.js
-async function isAdmin(sql, userId) {
-  const rows = await sql`SELECT rol, COALESCE(permisos,'vendedor') as permisos FROM usuarios WHERE id=${userId}`;
-  if (!rows.length) return false;
-  return rows[0].rol === "admin" || rows[0].permisos === "admin";
+var sinCosto = (m2) => {
+  const { precio_costo, margen_ganancia, ...resto } = m2;
+  return resto;
+};
+function campos(b) {
+  const nombre = text(b.nombre, 200, "Nombre");
+  if (!nombre) throw new HttpError(400, "El nombre es requerido");
+  return {
+    nombre,
+    descripcion: text(b.descripcion, 2e3, "Descripci\xF3n"),
+    categoria_id: toInt(b.categoria_id),
+    unidad: text(b.unidad, 20, "Unidad") || "unidad",
+    precio_costo: toNum(b.precio_costo, 0, 999999999e-2, 0),
+    precio_venta: toNum(b.precio_venta, 0, 999999999e-2, 0),
+    stock: Math.trunc(toNum(b.stock, -2e9, 2e9, 0))
+  };
 }
 async function onRequest({ request, env }) {
   if (request.method === "OPTIONS") return cors204();
-  const user = await getUser(request, env);
-  if (!user) return json({ error: "No autorizado" }, 401);
-  const sql = getDb(env);
-  await Promise.allSettled([
-    sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS permisos VARCHAR(20) DEFAULT 'vendedor'`
-  ]);
-  const url = new URL(request.url);
-  const q = url.searchParams.get("q");
-  const categoria = url.searchParams.get("categoria");
-  const page = parseInt(url.searchParams.get("page") || "1");
-  const limit = parseInt(url.searchParams.get("limit") || "200");
-  const id = url.searchParams.get("id");
-  const off = (page - 1) * limit;
   try {
+    const user = await getUser(request, env);
+    if (!user) return json({ error: "No autorizado" }, 401);
+    const sql = getDb(env);
+    const url = new URL(request.url);
+    const id = url.searchParams.get("id");
     if (request.method === "GET") {
-      let mats;
-      if (q && categoria) {
-        mats = await sql`SELECT m.*,c.nombre AS categoria_nombre FROM materiales m LEFT JOIN categorias c ON m.categoria_id=c.id WHERE m.activo=true AND (m.nombre ILIKE ${"%" + q + "%"} OR m.codigo ILIKE ${"%" + q + "%"}) AND m.categoria_id=${parseInt(categoria)} ORDER BY m.nombre LIMIT ${limit} OFFSET ${off}`;
-      } else if (q) {
-        mats = await sql`SELECT m.*,c.nombre AS categoria_nombre FROM materiales m LEFT JOIN categorias c ON m.categoria_id=c.id WHERE m.activo=true AND (m.nombre ILIKE ${"%" + q + "%"} OR m.codigo ILIKE ${"%" + q + "%"}) ORDER BY m.nombre LIMIT ${limit} OFFSET ${off}`;
-      } else if (categoria) {
-        mats = await sql`SELECT m.*,c.nombre AS categoria_nombre FROM materiales m LEFT JOIN categorias c ON m.categoria_id=c.id WHERE m.activo=true AND m.categoria_id=${parseInt(categoria)} ORDER BY m.nombre LIMIT ${limit} OFFSET ${off}`;
-      } else {
-        mats = await sql`SELECT m.*,c.nombre AS categoria_nombre FROM materiales m LEFT JOIN categorias c ON m.categoria_id=c.id WHERE m.activo=true ORDER BY m.nombre LIMIT ${limit} OFFSET ${off}`;
-      }
+      const q = (url.searchParams.get("q") || "").trim().slice(0, 100);
+      const pat = q ? `%${q.replace(/[\\%_]/g, "\\$&")}%` : null;
+      const cat = toInt(url.searchParams.get("categoria"));
+      const limit = Math.min(500, Math.max(1, toInt(url.searchParams.get("limit")) || 200));
+      const page = Math.min(1e5, toInt(url.searchParams.get("page")) || 1);
+      const off = (page - 1) * limit;
+      const mats = await sql`
+        SELECT m.*, c.nombre AS categoria_nombre
+        FROM materiales m LEFT JOIN categorias c ON m.categoria_id=c.id
+        WHERE m.activo=true
+          AND (${pat}::text IS NULL OR m.nombre ILIKE ${pat} OR m.codigo ILIKE ${pat})
+          AND (${cat}::int IS NULL OR m.categoria_id=${cat})
+        ORDER BY m.nombre LIMIT ${limit} OFFSET ${off}`;
       const cats = await sql`SELECT * FROM categorias ORDER BY nombre`;
-      return json({ materiales: mats, categorias: cats });
+      return json({ materiales: user.isAdmin ? mats : mats.map(sinCosto), categorias: cats });
     }
+    if (!user.isAdmin) return json({ error: "Solo los administradores pueden modificar materiales" }, 403);
     if (request.method === "POST") {
-      const { codigo, nombre, descripcion, categoria_id, unidad, precio_costo, precio_venta, stock } = await parseBody(request);
-      if (!codigo || !nombre || precio_venta === void 0) return json({ error: "C\xF3digo, nombre y precio son requeridos" }, 400);
+      const b = await parseBody(request);
+      const codigo = text(b.codigo, 50, "C\xF3digo");
+      if (!codigo || b.precio_venta === void 0) return json({ error: "C\xF3digo, nombre y precio son requeridos" }, 400);
+      const c = campos(b);
       const r = await sql`
         INSERT INTO materiales(codigo,nombre,descripcion,categoria_id,unidad,precio_costo,precio_venta,stock)
-        VALUES(${codigo},${nombre},${descripcion || ""},${categoria_id || null},${unidad || "unidad"},${parseFloat(precio_costo) || 0},${parseFloat(precio_venta)},${parseInt(stock) || 0})
+        VALUES(${codigo},${c.nombre},${c.descripcion},${c.categoria_id},${c.unidad},${c.precio_costo},${c.precio_venta},${c.stock})
         RETURNING *`;
       return json(r[0], 201);
     }
     if (request.method === "PUT") {
-      if (!id) return json({ error: "ID requerido" }, 400);
-      const { nombre, descripcion, categoria_id, unidad, precio_costo, precio_venta, stock } = await parseBody(request);
+      const mid = needInt(id, "ID requerido");
+      const c = campos(await parseBody(request));
       const r = await sql`
-        UPDATE materiales SET nombre=${nombre},descripcion=${descripcion || ""},categoria_id=${categoria_id || null},
-        unidad=${unidad || "unidad"},precio_costo=${parseFloat(precio_costo) || 0},precio_venta=${parseFloat(precio_venta) || 0},
-        stock=${parseInt(stock) || 0},actualizado_en=NOW()
-        WHERE id=${parseInt(id)} RETURNING *`;
+        UPDATE materiales SET nombre=${c.nombre},descripcion=${c.descripcion},categoria_id=${c.categoria_id},
+          unidad=${c.unidad},precio_costo=${c.precio_costo},precio_venta=${c.precio_venta},
+          stock=${c.stock},actualizado_en=NOW()
+        WHERE id=${mid} RETURNING *`;
       if (!r.length) return json({ error: "Material no encontrado" }, 404);
       return json(r[0]);
     }
     if (request.method === "DELETE") {
-      const admin = await isAdmin(sql, user.id);
-      if (!admin) return json({ error: "Solo los administradores pueden eliminar materiales" }, 403);
-      if (!id) return json({ error: "ID requerido" }, 400);
-      await sql`UPDATE materiales SET activo=false WHERE id=${parseInt(id)}`;
+      const mid = needInt(id, "ID requerido");
+      await sql`UPDATE materiales SET activo=false WHERE id=${mid}`;
       return json({ success: true });
     }
     return json({ error: "M\xE9todo no permitido" }, 405);
   } catch (err) {
-    console.error("[materials]", err);
-    return json({ error: err.message }, 500);
+    return fail("materials", err);
   }
 }
 export {

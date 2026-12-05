@@ -407,7 +407,11 @@
         </div>
         <div class="campo">
           <label>Contraseña</label>
-          <input type="password" id="reg-pass" placeholder="Mínimo 6 caracteres"/>
+          <input type="password" id="reg-pass" placeholder="Mínimo 8 caracteres" autocomplete="new-password"/>
+        </div>
+        <div class="campo">
+          <label>Código de invitación <span style="opacity:.6;font-weight:400">(si te lo entregaron)</span></label>
+          <input type="text" id="reg-codigo" autocomplete="off"/>
         </div>
         <button class="btn-primary" id="btn-reg" onclick="doRegistro()">Crear cuenta</button>
       </div>
@@ -485,14 +489,14 @@
       const pass = document.getElementById('reg-pass').value;
 
       if (!nombre || !email || !pass) { mostrarAlerta('Completa todos los campos'); return; }
-      if (pass.length < 6) { mostrarAlerta('La contraseña debe tener al menos 6 caracteres'); return; }
+      if (pass.length < 8) { mostrarAlerta('La contraseña debe tener al menos 8 caracteres'); return; }
 
       setLoading('btn-reg', true, 'Crear cuenta');
       try {
         const res = await fetch(`${API}/api/auth/register`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ nombre, email, password: pass })
+          body: JSON.stringify({ nombre, email, password: pass, codigo: document.getElementById('reg-codigo').value.trim() })
         });
         const data = await res.json();
 

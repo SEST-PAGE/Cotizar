@@ -9,6 +9,7 @@ function getEntries(dir, base = '') {
     const full = join(dir, item.name);
     const rel  = base ? `${base}/${item.name}` : item.name;
     if (item.isDirectory()) {
+      if (item.name.startsWith('_')) continue; // _lib se empaqueta dentro de cada función
       entries.push(...getEntries(full, rel));
     } else if (item.name.endsWith('.js') && !item.name.startsWith('_')) {
       entries.push({ in: full, out: rel.replace(/\.js$/, '') });

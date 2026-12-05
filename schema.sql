@@ -114,7 +114,7 @@ INSERT INTO categorias (nombre, descripcion) VALUES
   ('Herramientas y Consumibles', 'Cinta aislante, bridas y consumibles de instalación'),
   ('Sensores y Control', 'Fotoceldas, sensores y dispositivos de control'),
   ('Energía de Respaldo', 'UPS, baterías e inversores'),
-  ('Solar', 'Paneles, inversores y accesorios fotovoltaicos');
+  ('Solar', 'Paneles, inversores y accesorios fotovoltaicos')
 ON CONFLICT DO NOTHING;
 
 -- CONDUCTORES
@@ -136,7 +136,7 @@ INSERT INTO materiales (codigo, nombre, categoria_id, unidad, precio_costo, prec
   ('CAB-TRIP-12', 'Cable triplex #12 AWG', (SELECT id FROM categorias WHERE nombre = 'Conductores'), 'metro', 1.80, 2.60),
   ('CAB-TRIP-14', 'Cable triplex #14 AWG', (SELECT id FROM categorias WHERE nombre = 'Conductores'), 'metro', 1.40, 2.00),
   ('CORD-TSJ-2X14', 'Cordón flexible TSJ 2x14', (SELECT id FROM categorias WHERE nombre = 'Conductores'), 'metro', 0.90, 1.50),
-  ('CORD-TSJ-3X14', 'Cordón flexible TSJ 3x14', (SELECT id FROM categorias WHERE nombre = 'Conductores'), 'metro', 1.20, 1.90);
+  ('CORD-TSJ-3X14', 'Cordón flexible TSJ 3x14', (SELECT id FROM categorias WHERE nombre = 'Conductores'), 'metro', 1.20, 1.90)
 ON CONFLICT DO NOTHING;
 -- CANALIZACION
 INSERT INTO materiales (codigo, nombre, categoria_id, unidad, precio_costo, precio_venta) VALUES
@@ -159,7 +159,7 @@ INSERT INTO materiales (codigo, nombre, categoria_id, unidad, precio_costo, prec
   ('UNION-EMT-1/2', 'Unión EMT 1/2 pulgada', (SELECT id FROM categorias WHERE nombre = 'Canalización'), 'unidad', 0.35, 0.70),
   ('UNION-EMT-3/4', 'Unión EMT 3/4 pulgada', (SELECT id FROM categorias WHERE nombre = 'Canalización'), 'unidad', 0.45, 0.85),
   ('ADAP-PVC-1/2', 'Adaptador PVC 1/2 pulgada', (SELECT id FROM categorias WHERE nombre = 'Canalización'), 'unidad', 0.25, 0.50),
-  ('ADAP-PVC-3/4', 'Adaptador PVC 3/4 pulgada', (SELECT id FROM categorias WHERE nombre = 'Canalización'), 'unidad', 0.30, 0.60);
+  ('ADAP-PVC-3/4', 'Adaptador PVC 3/4 pulgada', (SELECT id FROM categorias WHERE nombre = 'Canalización'), 'unidad', 0.30, 0.60)
 ON CONFLICT DO NOTHING;
 -- PROTECCIONES
 INSERT INTO materiales (codigo, nombre, categoria_id, unidad, precio_costo, precio_venta) VALUES
@@ -180,7 +180,7 @@ INSERT INTO materiales (codigo, nombre, categoria_id, unidad, precio_costo, prec
   ('FUS-20A', 'Fusible 20A', (SELECT id FROM categorias WHERE nombre = 'Protecciones'), 'unidad', 0.90, 2.00),
   ('FUS-NH00-63', 'Fusible NH00 63A', (SELECT id FROM categorias WHERE nombre = 'Protecciones'), 'unidad', 8.00, 14.00),
   ('PORT-FUS', 'Portafusible modular', (SELECT id FROM categorias WHERE nombre = 'Protecciones'), 'unidad', 4.50, 8.00),
-  ('SUP-TENS-1P', 'Supresor de sobretensión 1 polo', (SELECT id FROM categorias WHERE nombre = 'Protecciones'), 'unidad', 18.00, 28.00);
+  ('SUP-TENS-1P', 'Supresor de sobretensión 1 polo', (SELECT id FROM categorias WHERE nombre = 'Protecciones'), 'unidad', 18.00, 28.00)
 ON CONFLICT DO NOTHING;
 -- TABLEROS
 INSERT INTO materiales (codigo, nombre, categoria_id, unidad, precio_costo, precio_venta) VALUES
@@ -194,7 +194,7 @@ INSERT INTO materiales (codigo, nombre, categoria_id, unidad, precio_costo, prec
   ('GAB-50X60', 'Gabinete metálico 50x60 cm', (SELECT id FROM categorias WHERE nombre = 'Tableros'), 'unidad', 75.00, 115.00),
   ('BARRA-NEU-12', 'Barra de neutro 12 posiciones', (SELECT id FROM categorias WHERE nombre = 'Tableros'), 'unidad', 8.50, 14.00),
   ('BARRA-TIE-12', 'Barra de tierra 12 posiciones', (SELECT id FROM categorias WHERE nombre = 'Tableros'), 'unidad', 9.00, 15.00),
-  ('RIEL-DIN-50', 'Riel DIN 50 cm', (SELECT id FROM categorias WHERE nombre = 'Tableros'), 'unidad', 2.00, 4.00);
+  ('RIEL-DIN-50', 'Riel DIN 50 cm', (SELECT id FROM categorias WHERE nombre = 'Tableros'), 'unidad', 2.00, 4.00)
 ON CONFLICT DO NOTHING;
 -- TOMACORRIENTES E INTERRUPTORES
 INSERT INTO materiales (codigo, nombre, categoria_id, unidad, precio_costo, precio_venta) VALUES
@@ -212,7 +212,7 @@ INSERT INTO materiales (codigo, nombre, categoria_id, unidad, precio_costo, prec
   ('CAJA-RECT-MET', 'Caja rectangular metálica', (SELECT id FROM categorias WHERE nombre = 'Tomacorrientes'), 'unidad', 0.70, 1.30),
   ('CAJA-RECT-PVC', 'Caja PVC rectangular', (SELECT id FROM categorias WHERE nombre = 'Tomacorrientes'), 'unidad', 0.40, 0.80),
   ('CAJA-OCT-MET', 'Caja octogonal metálica', (SELECT id FROM categorias WHERE nombre = 'Tomacorrientes'), 'unidad', 0.90, 1.60),
-  ('CAJA-CHALUPA', 'Caja tipo chalupa', (SELECT id FROM categorias WHERE nombre = 'Tomacorrientes'), 'unidad', 0.55, 1.00);
+  ('CAJA-CHALUPA', 'Caja tipo chalupa', (SELECT id FROM categorias WHERE nombre = 'Tomacorrientes'), 'unidad', 0.55, 1.00)
 ON CONFLICT DO NOTHING;
 -- ILUMINACION
 INSERT INTO materiales (codigo, nombre, categoria_id, unidad, precio_costo, precio_venta) VALUES
@@ -227,7 +227,7 @@ INSERT INTO materiales (codigo, nombre, categoria_id, unidad, precio_costo, prec
   ('TUB-LED-18W', 'Tubo LED T8 18W 120 cm', (SELECT id FROM categorias WHERE nombre = 'Iluminación'), 'unidad', 2.80, 4.80),
   ('PORT-E27', 'Portalámpara E27', (SELECT id FROM categorias WHERE nombre = 'Iluminación'), 'unidad', 0.70, 1.40),
   ('LAMP-EMERG', 'Lámpara de emergencia LED', (SELECT id FROM categorias WHERE nombre = 'Iluminación'), 'unidad', 12.00, 20.00),
-  ('FAROL-EXT', 'Farol exterior para muro', (SELECT id FROM categorias WHERE nombre = 'Iluminación'), 'unidad', 8.00, 14.00);
+  ('FAROL-EXT', 'Farol exterior para muro', (SELECT id FROM categorias WHERE nombre = 'Iluminación'), 'unidad', 8.00, 14.00)
 ON CONFLICT DO NOTHING;
 -- CONECTORES
 INSERT INTO materiales (codigo, nombre, categoria_id, unidad, precio_costo, precio_venta) VALUES
@@ -238,7 +238,7 @@ INSERT INTO materiales (codigo, nombre, categoria_id, unidad, precio_costo, prec
   ('TERM-PIN-12', 'Terminal tipo pin para cable #12', (SELECT id FROM categorias WHERE nombre = 'Conectores'), 'unidad', 0.08, 0.20),
   ('EMP-CAB-12', 'Empalme para cable #12', (SELECT id FROM categorias WHERE nombre = 'Conectores'), 'unidad', 0.10, 0.25),
   ('REGLETA-12', 'Regleta de conexión 12 polos', (SELECT id FROM categorias WHERE nombre = 'Conectores'), 'unidad', 0.80, 1.80),
-  ('CONEC-MC4', 'Conector MC4 macho-hembra', (SELECT id FROM categorias WHERE nombre = 'Conectores'), 'par', 1.50, 3.20);
+  ('CONEC-MC4', 'Conector MC4 macho-hembra', (SELECT id FROM categorias WHERE nombre = 'Conectores'), 'par', 1.50, 3.20)
 ON CONFLICT DO NOTHING;
 -- PUESTA A TIERRA
 INSERT INTO materiales (codigo, nombre, categoria_id, unidad, precio_costo, precio_venta) VALUES
@@ -247,7 +247,7 @@ INSERT INTO materiales (codigo, nombre, categoria_id, unidad, precio_costo, prec
   ('CONEC-TIER', 'Conector para cable a tierra', (SELECT id FROM categorias WHERE nombre = 'Puesta a Tierra'), 'unidad', 1.00, 2.10),
   ('CAJA-INSPEC-TIER', 'Caja de inspección para puesta a tierra', (SELECT id FROM categorias WHERE nombre = 'Puesta a Tierra'), 'unidad', 8.00, 14.00),
   ('GEL-TIER', 'Gel mejorador de tierra', (SELECT id FROM categorias WHERE nombre = 'Puesta a Tierra'), 'bolsa', 6.00, 11.00),
-  ('CAB-DESNUDO-4', 'Cable desnudo #4 AWG para tierra', (SELECT id FROM categorias WHERE nombre = 'Puesta a Tierra'), 'metro', 2.80, 4.50);
+  ('CAB-DESNUDO-4', 'Cable desnudo #4 AWG para tierra', (SELECT id FROM categorias WHERE nombre = 'Puesta a Tierra'), 'metro', 2.80, 4.50)
 ON CONFLICT DO NOTHING;
 -- AUTOMATIZACION
 INSERT INTO materiales (codigo, nombre, categoria_id, unidad, precio_costo, precio_venta) VALUES
@@ -258,7 +258,7 @@ INSERT INTO materiales (codigo, nombre, categoria_id, unidad, precio_costo, prec
   ('PULS-VERDE', 'Pulsador verde NA', (SELECT id FROM categorias WHERE nombre = 'Automatización'), 'unidad', 2.20, 4.50),
   ('PULS-ROJO', 'Pulsador rojo NC', (SELECT id FROM categorias WHERE nombre = 'Automatización'), 'unidad', 2.20, 4.50),
   ('SEL-3POS', 'Selector 3 posiciones', (SELECT id FROM categorias WHERE nombre = 'Automatización'), 'unidad', 4.50, 8.00),
-  ('LUZ-PIL-ROJA', 'Luz piloto roja 220V', (SELECT id FROM categorias WHERE nombre = 'Automatización'), 'unidad', 1.80, 3.50);
+  ('LUZ-PIL-ROJA', 'Luz piloto roja 220V', (SELECT id FROM categorias WHERE nombre = 'Automatización'), 'unidad', 1.80, 3.50)
 ON CONFLICT DO NOTHING;
 -- MEDICION
 INSERT INTO materiales (codigo, nombre, categoria_id, unidad, precio_costo, precio_venta) VALUES
@@ -267,7 +267,7 @@ INSERT INTO materiales (codigo, nombre, categoria_id, unidad, precio_costo, prec
   ('TC-100A', 'Transformador de corriente 100/5A', (SELECT id FROM categorias WHERE nombre = 'Medición'), 'unidad', 18.00, 28.00),
   ('TC-200A', 'Transformador de corriente 200/5A', (SELECT id FROM categorias WHERE nombre = 'Medición'), 'unidad', 22.00, 34.00),
   ('VOL-DIG', 'Voltímetro digital de panel', (SELECT id FROM categorias WHERE nombre = 'Medición'), 'unidad', 8.00, 14.00),
-  ('AMP-DIG', 'Amperímetro digital de panel', (SELECT id FROM categorias WHERE nombre = 'Medición'), 'unidad', 8.50, 14.50);
+  ('AMP-DIG', 'Amperímetro digital de panel', (SELECT id FROM categorias WHERE nombre = 'Medición'), 'unidad', 8.50, 14.50)
 ON CONFLICT DO NOTHING;
 -- BANDEJAS Y SOPORTERIA
 INSERT INTO materiales (codigo, nombre, categoria_id, unidad, precio_costo, precio_venta) VALUES
@@ -276,7 +276,7 @@ INSERT INTO materiales (codigo, nombre, categoria_id, unidad, precio_costo, prec
   ('SOP-L', 'Soporte tipo L para bandeja', (SELECT id FROM categorias WHERE nombre = 'Bandejas y Soportería'), 'unidad', 2.00, 4.00),
   ('ABR-OMEGA-1/2', 'Abrazadera omega 1/2 pulgada', (SELECT id FROM categorias WHERE nombre = 'Bandejas y Soportería'), 'unidad', 0.18, 0.45),
   ('ABR-OMEGA-3/4', 'Abrazadera omega 3/4 pulgada', (SELECT id FROM categorias WHERE nombre = 'Bandejas y Soportería'), 'unidad', 0.22, 0.50),
-  ('VAR-ROSC-3/8', 'Varilla roscada 3/8', (SELECT id FROM categorias WHERE nombre = 'Bandejas y Soportería'), 'metro', 1.50, 2.80);
+  ('VAR-ROSC-3/8', 'Varilla roscada 3/8', (SELECT id FROM categorias WHERE nombre = 'Bandejas y Soportería'), 'metro', 1.50, 2.80)
 ON CONFLICT DO NOTHING;
 -- HERRAMIENTAS Y CONSUMIBLES
 INSERT INTO materiales (codigo, nombre, categoria_id, unidad, precio_costo, precio_venta) VALUES
@@ -287,21 +287,21 @@ INSERT INTO materiales (codigo, nombre, categoria_id, unidad, precio_costo, prec
   ('BRIDA-300', 'Brida plástica 300 mm', (SELECT id FROM categorias WHERE nombre = 'Herramientas y Consumibles'), 'paquete', 1.80, 3.50),
   ('TUB-TERM-NEG', 'Tubo termocontraíble negro', (SELECT id FROM categorias WHERE nombre = 'Herramientas y Consumibles'), 'metro', 0.35, 0.80),
   ('TUB-TERM-ROJ', 'Tubo termocontraíble rojo', (SELECT id FROM categorias WHERE nombre = 'Herramientas y Consumibles'), 'metro', 0.35, 0.80),
-  ('SILICONA-ELEC', 'Silicona sellante para uso eléctrico', (SELECT id FROM categorias WHERE nombre = 'Herramientas y Consumibles'), 'unidad', 2.50, 4.80);
+  ('SILICONA-ELEC', 'Silicona sellante para uso eléctrico', (SELECT id FROM categorias WHERE nombre = 'Herramientas y Consumibles'), 'unidad', 2.50, 4.80)
 ON CONFLICT DO NOTHING;
 -- SENSORES Y CONTROL
 INSERT INTO materiales (codigo, nombre, categoria_id, unidad, precio_costo, precio_venta) VALUES
   ('FOTOCEL-10A', 'Fotocelda 10A 120-240V', (SELECT id FROM categorias WHERE nombre = 'Sensores y Control'), 'unidad', 4.50, 8.50),
   ('SENS-MOV-360', 'Sensor de movimiento 360 grados', (SELECT id FROM categorias WHERE nombre = 'Sensores y Control'), 'unidad', 6.50, 11.00),
   ('DIMMER-600W', 'Dimmer 600W', (SELECT id FROM categorias WHERE nombre = 'Sensores y Control'), 'unidad', 5.00, 9.00),
-  ('TIMBRE-MOD', 'Timbre modular', (SELECT id FROM categorias WHERE nombre = 'Sensores y Control'), 'unidad', 7.00, 12.00);
+  ('TIMBRE-MOD', 'Timbre modular', (SELECT id FROM categorias WHERE nombre = 'Sensores y Control'), 'unidad', 7.00, 12.00)
 ON CONFLICT DO NOTHING;
 -- ENERGIA DE RESPALDO
 INSERT INTO materiales (codigo, nombre, categoria_id, unidad, precio_costo, precio_venta) VALUES
   ('UPS-650VA', 'UPS 650VA', (SELECT id FROM categorias WHERE nombre = 'Energía de Respaldo'), 'unidad', 38.00, 58.00),
   ('UPS-1200VA', 'UPS 1200VA', (SELECT id FROM categorias WHERE nombre = 'Energía de Respaldo'), 'unidad', 72.00, 105.00),
   ('BAT-12V7AH', 'Batería sellada 12V 7Ah', (SELECT id FROM categorias WHERE nombre = 'Energía de Respaldo'), 'unidad', 14.00, 22.00),
-  ('INV-1000W', 'Inversor 1000W', (SELECT id FROM categorias WHERE nombre = 'Energía de Respaldo'), 'unidad', 85.00, 125.00);
+  ('INV-1000W', 'Inversor 1000W', (SELECT id FROM categorias WHERE nombre = 'Energía de Respaldo'), 'unidad', 85.00, 125.00)
 ON CONFLICT DO NOTHING;
 -- SOLAR
 INSERT INTO materiales (codigo, nombre, categoria_id, unidad, precio_costo, precio_venta) VALUES
@@ -309,7 +309,7 @@ INSERT INTO materiales (codigo, nombre, categoria_id, unidad, precio_costo, prec
   ('INV-SOL-3KW', 'Inversor solar 3kW', (SELECT id FROM categorias WHERE nombre = 'Solar'), 'unidad', 420.00, 560.00),
   ('BREAK-DC-2P', 'Breaker DC 2 polos', (SELECT id FROM categorias WHERE nombre = 'Solar'), 'unidad', 12.00, 22.00),
   ('FUS-DC-15A', 'Fusible DC 15A', (SELECT id FROM categorias WHERE nombre = 'Solar'), 'unidad', 2.50, 5.00),
-  ('ESTR-PANEL', 'Estructura de montaje para panel solar', (SELECT id FROM categorias WHERE nombre = 'Solar'), 'juego', 28.00, 45.00);
+  ('ESTR-PANEL', 'Estructura de montaje para panel solar', (SELECT id FROM categorias WHERE nombre = 'Solar'), 'juego', 28.00, 45.00)
 ON CONFLICT DO NOTHING;
 -- MANO DE OBRA
 INSERT INTO materiales (codigo, nombre, categoria_id, unidad, precio_costo, precio_venta) VALUES
@@ -318,12 +318,15 @@ INSERT INTO materiales (codigo, nombre, categoria_id, unidad, precio_costo, prec
   ('MO-INST-LAMP', 'Instalación de lámpara', (SELECT id FROM categorias WHERE nombre = 'Mano de Obra'), 'punto', 6.00, 15.00),
   ('MO-INST-TABL', 'Instalación de tablero eléctrico', (SELECT id FROM categorias WHERE nombre = 'Mano de Obra'), 'unidad', 35.00, 80.00),
   ('MO-CABLEADO', 'Tendido de cableado eléctrico', (SELECT id FROM categorias WHERE nombre = 'Mano de Obra'), 'metro', 0.40, 1.00),
-  ('MO-MANT', 'Mantenimiento preventivo eléctrico', (SELECT id FROM categorias WHERE nombre = 'Mano de Obra'), 'servicio', 25.00, 60.00);
+  ('MO-MANT', 'Mantenimiento preventivo eléctrico', (SELECT id FROM categorias WHERE nombre = 'Mano de Obra'), 'servicio', 25.00, 60.00)
 ON CONFLICT DO NOTHING;
 
--- Usuario admin por defecto (contraseña: Admin1234)
--- NOTA: El hash real se genera por la API, este es solo referencial
--- Cámbialo desde la app después del primer inicio de sesión
+-- NO existe ningún usuario ni contraseña por defecto.
+-- El PRIMER usuario que se registre en la app (POST /api/auth/register) se convierte en
+-- administrador; todos los siguientes son 'vendedor'. Registra tú mismo la cuenta de
+-- administrador inmediatamente después de desplegar.
+-- Las columnas/tablas adicionales (token_version, login_attempts, cotizacion_seq, permisos,
+-- compartir_*, meta...) las crea la API automáticamente la primera vez que arranca.
 
 -- ============================================================
 -- ÍNDICES PARA MEJOR RENDIMIENTO

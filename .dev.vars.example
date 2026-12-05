@@ -1,0 +1,14 @@
+# Copia este archivo a .dev.vars (desarrollo local) y configura las mismas variables
+# en Cloudflare Pages → Settings → Environment variables (Production).
+# Genera valores aleatorios con:  openssl rand -base64 48
+
+DATABASE_URL=postgresql://usuario:clave@host/db?sslmode=require
+
+# OBLIGATORIAS. Sin ellas la API falla cerrado (no hay valores por defecto).
+JWT_SECRET=            # mínimo 32 caracteres
+ADMIN_SECRET=          # mínimo 16 caracteres (solo para /api/auth/reset-password)
+
+# OPCIONALES
+CODIGO_INVITACION=     # si se define, el registro exige este código
+REGISTRO_ABIERTO=true  # "false" cierra por completo el registro público
+ALLOWED_ORIGINS=       # orígenes extra permitidos por CORS, separados por coma

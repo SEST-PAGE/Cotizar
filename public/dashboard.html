@@ -8,16 +8,16 @@
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
 
-  <title>SEST Cotizador</title>
+  <title>SEST · Cotizador</title>
   <link rel="icon" type="image/jpeg" href="logo.jpg" />
   <link
     href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600;9..40,700&family=DM+Mono:wght@400;500&display=swap"
     rel="stylesheet" />
   <link rel="stylesheet" href="style.css?v=1.0.4" />
-  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+  <script src="/vendor/lucide-0.460.0.min.js"></script>
+  <script src="/vendor/html2pdf-0.10.1.bundle.min.js"></script>
+  <script src="/vendor/jspdf-2.5.1.umd.min.js"></script>
+  <script src="/vendor/jspdf-autotable-3.5.31.min.js"></script>
 </head>
 
 <body>
@@ -27,7 +27,6 @@
       <div class="sb-logo" onclick="toggleCollapse()" title="Colapsar menú">
         <img src="logo_Pantalla.jpg" alt="SEST" />
       </div>
-      
       <div class="sb-info">
         <div class="sb-name">SEST</div>
         <div class="sb-tag"></div>
@@ -2953,7 +2952,7 @@
   </div>
   <div id="pdf-template"></div>
   <div id="toast"></div>
-  <script src="IVAConfig.js?v=1.0.2"></script>
+  <script src="IVAConfig.js?v=1.1.0"></script>
   <!-- MODAL: Guardar cálculo de cable -->
   <div class="modal-bg" id="m-cc-guardar" onclick="if (event.target === this) closeModal('m-cc-guardar');">
     <div class="modal" style="max-width: 440px">

@@ -6421,110 +6421,211 @@ async function jwtVerify(jwt, key, options) {
 }
 
 // src/api/_lib/helpers.js
+var HttpError = class extends Error {
+  constructor(status, message2) {
+    super(message2);
+    this.status = status;
+  }
+};
 function getDb(env) {
   if (!env.DATABASE_URL) throw new Error("DATABASE_URL no configurada");
   return Ys(env.DATABASE_URL);
 }
+var schemaPromise = null;
+function ensureSchema(sql) {
+  if (!schemaPromise) {
+    schemaPromise = (async () => {
+      const stmts = [
+        sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS permisos VARCHAR(20) DEFAULT 'vendedor'`,
+        sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS apellido VARCHAR(100) DEFAULT ''`,
+        sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS cedula VARCHAR(20) DEFAULT ''`,
+        sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS compartir_datos BOOLEAN DEFAULT false`,
+        sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS compartir_cotizaciones BOOLEAN DEFAULT false`,
+        sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS compartir_clientes BOOLEAN DEFAULT false`,
+        sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS compartir_con JSONB DEFAULT '[]'`,
+        sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS modulos_config JSONB DEFAULT '{"notas":true,"calculadora":true,"cotizaciones":true}'::jsonb`,
+        // Se incrementa al cambiar la contraseña → invalida los tokens anteriores
+        sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS token_version INTEGER DEFAULT 0`,
+        sql`ALTER TABLE notes ADD COLUMN IF NOT EXISTS meta JSONB DEFAULT '{}'::jsonb`,
+        sql`CREATE TABLE IF NOT EXISTS electrical_projects (
+              id SERIAL PRIMARY KEY, user_id INTEGER, nombre TEXT NOT NULL, cliente TEXT, ubicacion TEXT,
+              tipo TEXT DEFAULT 'residencial', temp_f TEXT DEFAULT '1.0', sistema TEXT DEFAULT '120',
+              cargas JSONB NOT NULL DEFAULT '[]', created_at TIMESTAMPTZ DEFAULT NOW(), updated_at TIMESTAMPTZ DEFAULT NOW())`,
+        // Límite de intentos (login / registro / reset)
+        sql`CREATE TABLE IF NOT EXISTS login_attempts (
+              id BIGSERIAL PRIMARY KEY, clave VARCHAR(255) NOT NULL, creado_en TIMESTAMPTZ DEFAULT NOW())`,
+        sql`CREATE INDEX IF NOT EXISTS idx_login_attempts_clave ON login_attempts(clave, creado_en)`,
+        // Numeración de cotizaciones sin colisiones
+        sql`CREATE SEQUENCE IF NOT EXISTS cotizacion_seq`
+      ];
+      for (const s of stmts) {
+        try {
+          await s;
+        } catch (e) {
+          console.error("[schema]", e.message);
+        }
+      }
+    })().catch((e) => {
+      schemaPromise = null;
+      throw e;
+    });
+  }
+  return schemaPromise;
+}
 function getSecret(env) {
-  return new TextEncoder().encode(env.JWT_SECRET || "secreto-dev-cambiame");
+  const s = env.JWT_SECRET;
+  if (!s || s.length < 32) {
+    throw new Error("JWT_SECRET no configurada o demasiado corta (m\xEDnimo 32 caracteres)");
+  }
+  return new TextEncoder().encode(s);
 }
 async function getUser(request, env) {
   try {
-    const auth = request.headers.get("authorization") || "";
-    const token = auth.replace("Bearer ", "").trim();
-    if (!token) return null;
-    const { payload } = await jwtVerify(token, getSecret(env));
-    return payload;
-  } catch {
+    const m2 = /^Bearer\s+(.+)$/i.exec(request.headers.get("authorization") || "");
+    if (!m2) return null;
+    const { payload } = await jwtVerify(m2[1].trim(), getSecret(env), { algorithms: ["HS256"] });
+    if (!Number.isSafeInteger(payload.id)) return null;
+    const sql = getDb(env);
+    await ensureSchema(sql);
+    const rows = await sql`
+      SELECT id, nombre, email, rol, COALESCE(permisos,'vendedor') AS permisos,
+             COALESCE(token_version,0) AS tv
+      FROM usuarios WHERE id=${payload.id} AND activo=true`;
+    if (!rows.length) return null;
+    const u = rows[0];
+    if ((payload.tv ?? 0) !== u.tv) return null;
+    return {
+      id: u.id,
+      nombre: u.nombre,
+      email: u.email,
+      rol: u.rol,
+      permisos: u.permisos,
+      isAdmin: u.rol === "admin" || u.permisos === "admin"
+    };
+  } catch (e) {
+    if (/JWT_SECRET/.test(e.message)) console.error("[auth]", e.message);
     return null;
   }
 }
-var corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET,POST,PUT,DELETE,OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type,Authorization"
-};
+var DUMMY_HASH = `pbkdf2:${"00".repeat(16)}:${"00".repeat(32)}`;
+function text(v2, max, label = "Campo") {
+  if (v2 == null) return "";
+  const s = String(v2).trim();
+  if (s.length > max) throw new HttpError(400, `${label} demasiado largo (m\xE1x. ${max} caracteres)`);
+  return s;
+}
+function toInt(v2) {
+  let n = null;
+  if (typeof v2 === "number") n = v2;
+  else if (typeof v2 === "string" && /^\d{1,15}$/.test(v2.trim())) n = Number(v2.trim());
+  return Number.isSafeInteger(n) && n > 0 ? n : null;
+}
+function isEmail(e) {
+  return typeof e === "string" && e.length <= 150 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
+}
+function needInt(v2, msg = "ID inv\xE1lido") {
+  const n = toInt(v2);
+  if (!n) throw new HttpError(400, msg);
+  return n;
+}
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { "Content-Type": "application/json", ...corsHeaders }
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff"
+    }
   });
 }
 function cors204() {
-  return new Response(null, { status: 204, headers: corsHeaders });
+  return new Response(null, { status: 204 });
+}
+function fail(tag2, err) {
+  if (err instanceof HttpError) return json({ error: err.message }, err.status);
+  if (err && err.code === "23505") return json({ error: "El registro ya existe (valor duplicado)" }, 409);
+  if (err && err.code === "23503") return json({ error: "Referencia inv\xE1lida (registro relacionado no existe)" }, 400);
+  if (err && err.code === "22003") return json({ error: "Un valor num\xE9rico est\xE1 fuera de rango" }, 400);
+  console.error(`[${tag2}]`, err);
+  return json({ error: "Error interno del servidor" }, 500);
 }
 async function parseBody(request) {
   try {
-    return await request.json();
-  } catch {
+    const raw = await request.text();
+    if (raw.length > 1e6) throw new HttpError(413, "Petici\xF3n demasiado grande");
+    const b = JSON.parse(raw);
+    return b && typeof b === "object" && !Array.isArray(b) ? b : {};
+  } catch (e) {
+    if (e instanceof HttpError) throw e;
     return {};
   }
 }
 
 // src/api/clients/index.js
+function campos(b) {
+  const nombre = text(b.nombre, 150, "Nombre");
+  if (!nombre) throw new HttpError(400, "El nombre es requerido");
+  const email = text(b.email, 150, "Email");
+  if (email && !isEmail(email)) throw new HttpError(400, "Email inv\xE1lido");
+  return {
+    nombre,
+    empresa: text(b.empresa, 150, "Empresa"),
+    email,
+    telefono: text(b.telefono, 20, "Tel\xE9fono"),
+    direccion: text(b.direccion, 1e3, "Direcci\xF3n"),
+    ruc_cedula: text(b.ruc_cedula, 20, "RUC/C\xE9dula"),
+    notas: text(b.notas, 5e3, "Notas")
+  };
+}
 async function onRequest({ request, env }) {
   if (request.method === "OPTIONS") return cors204();
-  const user = await getUser(request, env);
-  if (!user) return json({ error: "No autorizado" }, 401);
-  const sql = getDb(env);
-  await Promise.allSettled([
-    sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS compartir_datos BOOLEAN DEFAULT false`,
-    sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS compartir_clientes BOOLEAN DEFAULT false`,
-    sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS compartir_con JSONB DEFAULT '[]'`
-  ]);
-  const url = new URL(request.url);
-  const id = url.searchParams.get("id");
-  const equipo = url.searchParams.get("equipo");
   try {
+    const user = await getUser(request, env);
+    if (!user) return json({ error: "No autorizado" }, 401);
+    const sql = getDb(env);
+    const url = new URL(request.url);
+    const id = url.searchParams.get("id");
     if (request.method === "GET") {
-      if (equipo === "1") {
-        const rows2 = await sql`
+      if (url.searchParams.get("equipo") === "1") {
+        const rows = await sql`
           SELECT c.*, u.nombre AS usuario_nombre
           FROM clientes c JOIN usuarios u ON c.usuario_id=u.id
-          WHERE u.id != ${user.id}
+          WHERE u.id != ${user.id} AND u.activo=true
             AND (COALESCE(u.compartir_clientes,false)=true OR COALESCE(u.compartir_datos,false)=true)
-            AND (
-              jsonb_array_length(COALESCE(u.compartir_con,'[]'::jsonb))=0
-              OR u.compartir_con @> ${JSON.stringify([user.id])}::jsonb
-            )
+            AND (jsonb_array_length(COALESCE(u.compartir_con,'[]'::jsonb))=0
+                 OR u.compartir_con @> ${JSON.stringify([user.id])}::jsonb)
           ORDER BY c.nombre ASC LIMIT 500`;
-        return json(rows2);
+        return json(rows);
       }
-      const rows = await sql`SELECT * FROM clientes WHERE usuario_id=${user.id} ORDER BY nombre ASC LIMIT 500`;
-      return json(rows);
+      return json(await sql`SELECT * FROM clientes WHERE usuario_id=${user.id} ORDER BY nombre ASC LIMIT 500`);
     }
     if (request.method === "POST") {
-      const { nombre, empresa, email, telefono, direccion, ruc_cedula, notas } = await parseBody(request);
-      if (!nombre) return json({ error: "El nombre es requerido" }, 400);
+      const c = campos(await parseBody(request));
       const r = await sql`
         INSERT INTO clientes(nombre,empresa,email,telefono,direccion,ruc_cedula,notas,usuario_id)
-        VALUES(${nombre},${empresa || ""},${email || ""},${telefono || ""},${direccion || ""},${ruc_cedula || ""},${notas || ""},${user.id})
+        VALUES(${c.nombre},${c.empresa},${c.email},${c.telefono},${c.direccion},${c.ruc_cedula},${c.notas},${user.id})
         RETURNING *`;
       return json(r[0], 201);
     }
     if (request.method === "PUT") {
-      if (!id) return json({ error: "ID requerido" }, 400);
-      const { nombre, empresa, email, telefono, direccion, ruc_cedula, notas } = await parseBody(request);
-      if (!nombre) return json({ error: "Nombre requerido" }, 400);
-      const own = await sql`SELECT id FROM clientes WHERE id=${parseInt(id)} AND usuario_id=${user.id}`;
-      if (!own.length) return json({ error: "No tienes permiso" }, 403);
+      const cid = needInt(id, "ID requerido");
+      const c = campos(await parseBody(request));
       const r = await sql`
-        UPDATE clientes SET nombre=${nombre},empresa=${empresa || ""},email=${email || ""},
-        telefono=${telefono || ""},direccion=${direccion || ""},ruc_cedula=${ruc_cedula || ""},notas=${notas || ""}
-        WHERE id=${parseInt(id)} AND usuario_id=${user.id} RETURNING *`;
+        UPDATE clientes SET nombre=${c.nombre},empresa=${c.empresa},email=${c.email},telefono=${c.telefono},
+          direccion=${c.direccion},ruc_cedula=${c.ruc_cedula},notas=${c.notas}
+        WHERE id=${cid} AND usuario_id=${user.id} RETURNING *`;
+      if (!r.length) return json({ error: "No tienes permiso" }, 403);
       return json(r[0]);
     }
     if (request.method === "DELETE") {
-      if (!id) return json({ error: "ID requerido" }, 400);
-      const own = await sql`SELECT id FROM clientes WHERE id=${parseInt(id)} AND usuario_id=${user.id}`;
-      if (!own.length) return json({ error: "No tienes permiso" }, 403);
-      await sql`DELETE FROM clientes WHERE id=${parseInt(id)} AND usuario_id=${user.id}`;
+      const cid = needInt(id, "ID requerido");
+      const r = await sql`DELETE FROM clientes WHERE id=${cid} AND usuario_id=${user.id} RETURNING id`;
+      if (!r.length) return json({ error: "No tienes permiso" }, 403);
       return json({ success: true });
     }
     return json({ error: "M\xE9todo no permitido" }, 405);
   } catch (err) {
-    console.error("[clients]", err);
-    return json({ error: err.message }, 500);
+    return fail("clients", err);
   }
 }
 export {

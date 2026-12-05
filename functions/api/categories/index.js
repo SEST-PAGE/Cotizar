@@ -6421,42 +6421,128 @@ async function jwtVerify(jwt, key, options) {
 }
 
 // src/api/_lib/helpers.js
+var HttpError = class extends Error {
+  constructor(status, message2) {
+    super(message2);
+    this.status = status;
+  }
+};
 function getDb(env) {
   if (!env.DATABASE_URL) throw new Error("DATABASE_URL no configurada");
   return Ys(env.DATABASE_URL);
 }
+var schemaPromise = null;
+function ensureSchema(sql) {
+  if (!schemaPromise) {
+    schemaPromise = (async () => {
+      const stmts = [
+        sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS permisos VARCHAR(20) DEFAULT 'vendedor'`,
+        sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS apellido VARCHAR(100) DEFAULT ''`,
+        sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS cedula VARCHAR(20) DEFAULT ''`,
+        sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS compartir_datos BOOLEAN DEFAULT false`,
+        sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS compartir_cotizaciones BOOLEAN DEFAULT false`,
+        sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS compartir_clientes BOOLEAN DEFAULT false`,
+        sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS compartir_con JSONB DEFAULT '[]'`,
+        sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS modulos_config JSONB DEFAULT '{"notas":true,"calculadora":true,"cotizaciones":true}'::jsonb`,
+        // Se incrementa al cambiar la contraseña → invalida los tokens anteriores
+        sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS token_version INTEGER DEFAULT 0`,
+        sql`ALTER TABLE notes ADD COLUMN IF NOT EXISTS meta JSONB DEFAULT '{}'::jsonb`,
+        sql`CREATE TABLE IF NOT EXISTS electrical_projects (
+              id SERIAL PRIMARY KEY, user_id INTEGER, nombre TEXT NOT NULL, cliente TEXT, ubicacion TEXT,
+              tipo TEXT DEFAULT 'residencial', temp_f TEXT DEFAULT '1.0', sistema TEXT DEFAULT '120',
+              cargas JSONB NOT NULL DEFAULT '[]', created_at TIMESTAMPTZ DEFAULT NOW(), updated_at TIMESTAMPTZ DEFAULT NOW())`,
+        // Límite de intentos (login / registro / reset)
+        sql`CREATE TABLE IF NOT EXISTS login_attempts (
+              id BIGSERIAL PRIMARY KEY, clave VARCHAR(255) NOT NULL, creado_en TIMESTAMPTZ DEFAULT NOW())`,
+        sql`CREATE INDEX IF NOT EXISTS idx_login_attempts_clave ON login_attempts(clave, creado_en)`,
+        // Numeración de cotizaciones sin colisiones
+        sql`CREATE SEQUENCE IF NOT EXISTS cotizacion_seq`
+      ];
+      for (const s of stmts) {
+        try {
+          await s;
+        } catch (e) {
+          console.error("[schema]", e.message);
+        }
+      }
+    })().catch((e) => {
+      schemaPromise = null;
+      throw e;
+    });
+  }
+  return schemaPromise;
+}
 function getSecret(env) {
-  return new TextEncoder().encode(env.JWT_SECRET || "secreto-dev-cambiame");
+  const s = env.JWT_SECRET;
+  if (!s || s.length < 32) {
+    throw new Error("JWT_SECRET no configurada o demasiado corta (m\xEDnimo 32 caracteres)");
+  }
+  return new TextEncoder().encode(s);
 }
 async function getUser(request, env) {
   try {
-    const auth = request.headers.get("authorization") || "";
-    const token = auth.replace("Bearer ", "").trim();
-    if (!token) return null;
-    const { payload } = await jwtVerify(token, getSecret(env));
-    return payload;
-  } catch {
+    const m2 = /^Bearer\s+(.+)$/i.exec(request.headers.get("authorization") || "");
+    if (!m2) return null;
+    const { payload } = await jwtVerify(m2[1].trim(), getSecret(env), { algorithms: ["HS256"] });
+    if (!Number.isSafeInteger(payload.id)) return null;
+    const sql = getDb(env);
+    await ensureSchema(sql);
+    const rows = await sql`
+      SELECT id, nombre, email, rol, COALESCE(permisos,'vendedor') AS permisos,
+             COALESCE(token_version,0) AS tv
+      FROM usuarios WHERE id=${payload.id} AND activo=true`;
+    if (!rows.length) return null;
+    const u = rows[0];
+    if ((payload.tv ?? 0) !== u.tv) return null;
+    return {
+      id: u.id,
+      nombre: u.nombre,
+      email: u.email,
+      rol: u.rol,
+      permisos: u.permisos,
+      isAdmin: u.rol === "admin" || u.permisos === "admin"
+    };
+  } catch (e) {
+    if (/JWT_SECRET/.test(e.message)) console.error("[auth]", e.message);
     return null;
   }
 }
-var corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET,POST,PUT,DELETE,OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type,Authorization"
-};
+var DUMMY_HASH = `pbkdf2:${"00".repeat(16)}:${"00".repeat(32)}`;
+function text(v2, max, label = "Campo") {
+  if (v2 == null) return "";
+  const s = String(v2).trim();
+  if (s.length > max) throw new HttpError(400, `${label} demasiado largo (m\xE1x. ${max} caracteres)`);
+  return s;
+}
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { "Content-Type": "application/json", ...corsHeaders }
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff"
+    }
   });
 }
 function cors204() {
-  return new Response(null, { status: 204, headers: corsHeaders });
+  return new Response(null, { status: 204 });
+}
+function fail(tag2, err) {
+  if (err instanceof HttpError) return json({ error: err.message }, err.status);
+  if (err && err.code === "23505") return json({ error: "El registro ya existe (valor duplicado)" }, 409);
+  if (err && err.code === "23503") return json({ error: "Referencia inv\xE1lida (registro relacionado no existe)" }, 400);
+  if (err && err.code === "22003") return json({ error: "Un valor num\xE9rico est\xE1 fuera de rango" }, 400);
+  console.error(`[${tag2}]`, err);
+  return json({ error: "Error interno del servidor" }, 500);
 }
 async function parseBody(request) {
   try {
-    return await request.json();
-  } catch {
+    const raw = await request.text();
+    if (raw.length > 1e6) throw new HttpError(413, "Petici\xF3n demasiado grande");
+    const b = JSON.parse(raw);
+    return b && typeof b === "object" && !Array.isArray(b) ? b : {};
+  } catch (e) {
+    if (e instanceof HttpError) throw e;
     return {};
   }
 }
@@ -6464,28 +6550,25 @@ async function parseBody(request) {
 // src/api/categories/index.js
 async function onRequest({ request, env }) {
   if (request.method === "OPTIONS") return cors204();
-  const user = await getUser(request, env);
-  if (!user) return json({ error: "No autorizado" }, 401);
-  const sql = getDb(env);
   try {
-    if (request.method === "GET") {
-      const rows = await sql`SELECT * FROM categorias ORDER BY nombre ASC`;
-      return json(rows);
-    }
+    const user = await getUser(request, env);
+    if (!user) return json({ error: "No autorizado" }, 401);
+    const sql = getDb(env);
+    if (request.method === "GET") return json(await sql`SELECT * FROM categorias ORDER BY nombre ASC`);
     if (request.method === "POST") {
-      const isAdmin = user.rol === "admin" || user.permisos === "admin";
-      if (!isAdmin) return json({ error: "Solo administradores pueden crear categor\xEDas" }, 403);
-      const { nombre, descripcion = "" } = await parseBody(request);
+      if (!user.isAdmin) return json({ error: "Solo administradores pueden crear categor\xEDas" }, 403);
+      const b = await parseBody(request);
+      const nombre = text(b.nombre, 100, "Nombre");
       if (!nombre) return json({ error: "El nombre es requerido" }, 400);
-      const exists = await sql`SELECT id FROM categorias WHERE nombre=${nombre.trim()}`;
-      if (exists.length) return json({ error: "Ya existe una categor\xEDa con ese nombre" }, 400);
-      const r = await sql`INSERT INTO categorias(nombre,descripcion) VALUES(${nombre.trim()},${descripcion}) RETURNING *`;
+      const descripcion = text(b.descripcion, 1e3, "Descripci\xF3n");
+      const r = await sql`INSERT INTO categorias(nombre,descripcion) VALUES(${nombre},${descripcion})
+                          ON CONFLICT (nombre) DO NOTHING RETURNING *`;
+      if (!r.length) return json({ error: "Ya existe una categor\xEDa con ese nombre" }, 400);
       return json(r[0], 201);
     }
     return json({ error: "M\xE9todo no permitido" }, 405);
   } catch (err) {
-    console.error("[categories]", err);
-    return json({ error: err.message }, 500);
+    return fail("categories", err);
   }
 }
 export {

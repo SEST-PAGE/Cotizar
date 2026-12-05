@@ -67,6 +67,7 @@ function textoResumenIva(todos,descPct,ivaVal,net){
   try{usuario=JSON.parse(localStorage.getItem('usuario'));}catch{usuario=null;}
   if(!usuario){localStorage.clear();location.href='/';return;}
   isAdmin=usuario.rol==='admin'||usuario.permisos==='admin';
+  if(!isAdmin){document.querySelectorAll('[onclick*="abrirModalMat"]').forEach(el=>el.style.display='none');}
   const isPrincipalAdmin=usuario.rol==='admin';
   _actualizarUiUsuario();
   const rb=document.getElementById('role-badge');
@@ -222,8 +223,10 @@ async function api(ep,opts={}){
 }
 const isErr=d=>!d||d._err===true;
 function match(h,q){if(!q.trim())return true;const hl=h.toLowerCase();return q.trim().toLowerCase().split(/\s+/).every(t=>hl.includes(t));}
-function resaltar(text,q){let r=text;q.trim().toLowerCase().split(/\s+/).filter(Boolean).forEach(t=>{r=r.replace(new RegExp('('+t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')','gi'),'<mark>$1</mark>');});return r;}
-function esc(s){return(s||'').replace(/"/g,'&quot;');}
+function resaltar(text,q){let r=esc(text);q.trim().toLowerCase().split(/\s+/).filter(Boolean).forEach(t=>{const te=esc(t).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');r=r.replace(new RegExp('('+te+')(?![^<]*>)(?![a-z0-9#]*;)','gi'),'<mark>$1</mark>')});return r;}
+function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
+// Literal JS seguro para usar DENTRO de un atributo onclick="...": jsq(x) -> "texto" (con comillas)
+function jsq(s){return esc(JSON.stringify(String(s==null?'':s)));}
 function escPdf(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
 function escPdfBr(s){return escPdf(s).replace(/\r\n/g,'\n').replace(/\n/g,'<br/>');}
 function sGet(id){const el=document.getElementById(id);return el?el.value:'';}
@@ -248,7 +251,7 @@ function poblarCats(){
     const sel=document.getElementById(id);if(!sel)return;
     const v=sel.value;
     const def=(id==='bm-cat'||id==='nc-bm-cat')?'<option value="">Todas las categor\u00edas</option>':'<option value="">Sin categor\u00eda</option>';
-    sel.innerHTML=def+cats.map(c=>`<option value="${c.id}"${c.id==v?' selected':''}>${c.nombre}</option>`).join('');
+    sel.innerHTML=def+cats.map(c=>`<option value="${c.id}"${c.id==v?' selected':''}>${esc(c.nombre)}</option>`).join('');
   });
 }
 
@@ -275,9 +278,9 @@ function renderCots(lista){
 function tablaCotsHTML(lista,acc){
   return`<table><thead><tr><th>N\u00famero</th><th>Cliente</th><th>T\u00edtulo</th><th>Estado</th><th>Total</th><th>Fecha</th>${acc?'<th></th>':''}</tr></thead><tbody>${lista.map(c=>`
   <tr>
-    <td><span style="font-family:'DM Mono',monospace;font-size:12px;color:var(--acc)">${c.numero}</span></td>
-    <td><div style="font-weight:500">${c.cliente_nombre||'\u2014'}</div>${c.cliente_empresa?`<div style="font-size:11px;color:var(--t3)">${c.cliente_empresa}</div>`:''}</td>
-    <td>${c.titulo||'\u2014'}</td>
+    <td><span style="font-family:'DM Mono',monospace;font-size:12px;color:var(--acc)">${esc(c.numero)}</span></td>
+    <td><div style="font-weight:500">${esc(c.cliente_nombre||'\u2014')}</div>${c.cliente_empresa?`<div style="font-size:11px;color:var(--t3)">${esc(c.cliente_empresa)}</div>`:''}</td>
+    <td>${esc(c.titulo||'\u2014')}</td>
     <td><select style="background:transparent;border:none;cursor:pointer;font-size:11px;font-weight:600;text-transform:uppercase;color:var(--t2)" onchange="cambiarEstado(${c.id},this.value)">
       ${['borrador','enviada','aprobada','rechazada','facturada'].map(e=>`<option value="${e}"${e===c.estado?' selected':''}>${e}</option>`).join('')}
     </select></td>
@@ -287,7 +290,7 @@ function tablaCotsHTML(lista,acc){
       <button type="button" class="btn btn-ghost btn-sm" onclick="verCot(${c.id})"><i data-lucide="eye" style="width:14px;height:14px"></i> Ver</button>
       <button type="button" class="btn btn-info btn-sm" onclick="exportarPDFDirecto(${c.id})" title="Exportar PDF"><i data-lucide="file-down" style="width:14px;height:14px"></i></button>
       <button type="button" class="btn btn-ok btn-sm" onclick="prepEditarCot(${c.id})" title="Editar"><i data-lucide="pencil" style="width:14px;height:14px"></i></button>
-      <button type="button" class="btn btn-danger btn-sm" onclick="eliminarCot(${c.id},'${c.numero}')" title="Eliminar cotización"><i data-lucide="trash-2" style="width:14px;height:14px"></i></button>
+      <button type="button" class="btn btn-danger btn-sm" onclick="eliminarCot(${c.id},'${esc(c.numero)}')" title="Eliminar cotización"><i data-lucide="trash-2" style="width:14px;height:14px"></i></button>
     </div></td>`:''}
   </tr>`).join('')}</tbody></table>`;
 }
@@ -330,22 +333,22 @@ function cotDetailHTML(c){
   const items=c.items||[],fecha=new Date(c.creado_en).toLocaleDateString('es-EC',{day:'2-digit',month:'long',year:'numeric'});
   return`<div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:20px">
     <div><div style="font-size:10px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;color:var(--t3);margin-bottom:8px">DATOS DEL CLIENTE</div>
-      <div style="font-size:14px;font-weight:600;margin-bottom:4px">${c.cliente_nombre||'Sin cliente'}</div>
-      ${c.cliente_ruc?`<div style="color:var(--t3);font-size:12px">RUC/C.I.: ${c.cliente_ruc}</div>`:''}
-      ${c.cliente_telefono?`<div style="color:var(--t3);font-size:12px">Tel: ${c.cliente_telefono}</div>`:''}
-      ${c.cliente_email?`<div style="color:var(--t3);font-size:12px">${c.cliente_email}</div>`:''}
+      <div style="font-size:14px;font-weight:600;margin-bottom:4px">${esc(c.cliente_nombre||'Sin cliente')}</div>
+      ${c.cliente_ruc?`<div style="color:var(--t3);font-size:12px">RUC/C.I.: ${esc(c.cliente_ruc)}</div>`:''}
+      ${c.cliente_telefono?`<div style="color:var(--t3);font-size:12px">Tel: ${esc(c.cliente_telefono)}</div>`:''}
+      ${c.cliente_email?`<div style="color:var(--t3);font-size:12px">${esc(c.cliente_email)}</div>`:''}
     </div>
     <div><div style="font-size:10px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;color:var(--t3);margin-bottom:8px">COTIZACI\u00d3N</div>
-      <div style="font-size:14px;font-weight:600;font-family:'DM Mono',monospace;color:var(--acc)">${c.numero}</div>
-      <div style="color:var(--t2);font-size:13px;margin-top:4px">${c.titulo}</div>
+      <div style="font-size:14px;font-weight:600;font-family:'DM Mono',monospace;color:var(--acc)">${esc(c.numero)}</div>
+      <div style="color:var(--t2);font-size:13px;margin-top:4px">${esc(c.titulo)}</div>
       <div style="color:var(--t3);font-size:12px;margin-top:4px">Fecha: ${fecha}</div>
-      <div style="margin-top:8px"><span class="badge b-${c.estado}">${c.estado}</span></div>
+      <div style="margin-top:8px"><span class="badge b-${esc(c.estado)}">${esc(c.estado)}</span></div>
     </div>
   </div>
   <div style="overflow-x:auto;margin-bottom:16px"><table><thead><tr><th>#</th><th>Descripci\u00f3n</th><th>Cant.</th><th>Unidad</th><th>P. Unit.</th><th>Subtotal</th></tr></thead>
-  <tbody>${items.map((it,i)=>`<tr><td style="color:var(--t3);font-size:12px">${i+1}</td><td>${it.descripcion||it.material_nombre||'\u2014'}</td>
+  <tbody>${items.map((it,i)=>`<tr><td style="color:var(--t3);font-size:12px">${i+1}</td><td>${esc(it.descripcion||it.material_nombre||'\u2014')}</td>
     <td style="text-align:center;font-family:'DM Mono',monospace">${parseFloat(it.cantidad).toFixed(2)}</td>
-    <td style="color:var(--t3)">${it.unidad||it.material_unidad||'\u2014'}</td>
+    <td style="color:var(--t3)">${esc(it.unidad||it.material_unidad||'\u2014')}</td>
     <td style="font-family:'DM Mono',monospace">$${parseFloat(it.precio_unitario).toFixed(2)}</td>
     <td style="font-family:'DM Mono',monospace;font-weight:700">$${parseFloat(it.subtotal).toFixed(2)}</td></tr>`).join('')}</tbody></table></div>
   <div style="display:flex;justify-content:flex-end"><div style="min-width:240px">
@@ -354,7 +357,7 @@ function cotDetailHTML(c){
     <div style="display:flex;justify-content:space-between;padding:4px 0;color:var(--t2)"><span>IVA (${c.iva_pct}%)</span><span style="font-family:'DM Mono',monospace">$${parseFloat(c.iva_valor||0).toFixed(2)}</span></div>
     <div style="display:flex;justify-content:space-between;padding:10px 0 4px;border-top:1px solid var(--bd);margin-top:6px;font-size:17px;font-weight:700;color:var(--acc)"><span>TOTAL</span><span style="font-family:'DM Mono',monospace">$${parseFloat(c.total||0).toFixed(2)}</span></div>
   </div></div>
-  ${c.notas?`<div style="margin-top:14px;padding:12px;background:var(--s2);border-radius:8px;font-size:12px;color:var(--t2)"><strong>Notas:</strong> ${c.notas}</div>`:''}`;
+  ${c.notas?`<div style="margin-top:14px;padding:12px;background:var(--s2);border-radius:8px;font-size:12px;color:var(--t2)"><strong>Notas:</strong> ${esc(c.notas)}</div>`:''}`;
 }
 
 /* MATERIALES GESTIÓN */
@@ -373,20 +376,21 @@ function renderMats(lista){
       <td><span style="font-size:12px;font-weight:700;color:${margenColor}">${margen}%</span></td>
       <td style="font-family:'DM Mono',monospace;font-size:12px;color:var(--t3)">${m.stock||0}</td>`:'';
     return`<tr>
-    <td><span style="font-family:'DM Mono',monospace;font-size:12px;color:var(--acc)">${m.codigo}</span></td>
-    <td style="font-weight:500">${m.nombre}</td>
-    <td><span style="font-size:12px;color:var(--t3)">${m.categoria_nombre||'\u2014'}</span></td>
-    <td style="color:var(--t3);font-size:12px">${m.unidad}</td>
+    <td><span style="font-family:'DM Mono',monospace;font-size:12px;color:var(--acc)">${esc(m.codigo)}</span></td>
+    <td style="font-weight:500">${esc(m.nombre)}</td>
+    <td><span style="font-size:12px;color:var(--t3)">${esc(m.categoria_nombre||'\u2014')}</span></td>
+    <td style="color:var(--t3);font-size:12px">${esc(m.unidad)}</td>
     ${adminTds}
     <td><div style="display:flex;gap:5px;align-items:center;flex-wrap:nowrap">
       <button type="button" class="btn btn-ok btn-sm" onclick="addItem(${m.id});ir('nueva-cot');irSubTab('cotizacion');toast('Agregado \u2713','ok')"><i data-lucide="plus" style="width:14px;height:14px"></i> Cot.</button>
-      <button type="button" class="btn btn-ghost btn-sm" onclick="editarMat(${m.id})" title="Editar"><i data-lucide="pencil" style="width:14px;height:14px"></i></button>
+      ${isAdmin?`<button type="button" class="btn btn-ghost btn-sm" onclick="editarMat(${m.id})" title="Editar"><i data-lucide="pencil" style="width:14px;height:14px"></i></button>`:''}
       ${isAdmin?`<button type="button" class="btn btn-danger btn-sm" onclick="eliminarMat(${m.id})" title="Eliminar"><i data-lucide="trash-2" style="width:14px;height:14px"></i></button>`:''}
     </div></td>
   </tr>`;}).join('')}</tbody></table>`;
   refreshIcons();
 }
 function abrirModalMat(mat=null){
+  if(!isAdmin){toast('Solo administradores pueden crear o editar materiales','err');return;}
   poblarCats();sSet('mat-id',mat?.id||'');sSet('mat-codigo',mat?.codigo||'');sSet('mat-nombre',mat?.nombre||'');
   sSet('mat-desc',mat?.descripcion||'');sSet('mat-stock',mat?.stock||0);sSet('mat-costo',mat?.precio_costo||'');sSet('mat-venta',mat?.precio_venta||'');
   document.getElementById('mat-err').className='alert err';
@@ -423,10 +427,10 @@ function renderClis(lista){
   if(!lista.length){el.innerHTML='<div class="empty"><div class="empty-ico" style="display:flex;justify-content:center;color:var(--t3)"><i data-lucide="users" style="width:36px;height:36px"></i></div><p>Sin clientes</p></div>';refreshIcons();return;}
   el.innerHTML=`<table><thead><tr><th>Nombre</th><th>Empresa</th><th>RUC/C\u00e9dula</th><th>Tel\u00e9fono</th><th>Email</th><th></th></tr></thead>
   <tbody>${lista.map(c=>`<tr>
-    <td style="font-weight:500">${c.nombre}</td><td style="color:var(--t2)">${c.empresa||'\u2014'}</td>
-    <td style="font-family:'DM Mono',monospace;font-size:12px;color:var(--t3)">${c.ruc_cedula||'\u2014'}</td>
-    <td style="color:var(--t3);font-size:13px">${c.telefono||'\u2014'}</td>
-    <td style="color:var(--t3);font-size:13px">${c.email||'\u2014'}</td>
+    <td style="font-weight:500">${esc(c.nombre)}</td><td style="color:var(--t2)">${esc(c.empresa||'\u2014')}</td>
+    <td style="font-family:'DM Mono',monospace;font-size:12px;color:var(--t3)">${esc(c.ruc_cedula||'\u2014')}</td>
+    <td style="color:var(--t3);font-size:13px">${esc(c.telefono||'\u2014')}</td>
+    <td style="color:var(--t3);font-size:13px">${esc(c.email||'\u2014')}</td>
     <td><div style="display:flex;gap:5px;align-items:center"><button type="button" class="btn btn-ghost btn-sm" onclick="editarCli(${c.id})" title="Editar"><i data-lucide="pencil" style="width:14px;height:14px"></i></button><button type="button" class="btn btn-danger btn-sm" onclick="eliminarCli(${c.id})" title="Eliminar"><i data-lucide="trash-2" style="width:14px;height:14px"></i></button></div></td>
   </tr>`).join('')}</tbody></table>`;
   refreshIcons();
@@ -515,10 +519,10 @@ function renderNcMats(lista){
       <td style="font-family:'DM Mono',monospace;font-size:12px;color:var(--t2)">$${parseFloat(m.precio_costo||0).toFixed(2)}</td>
       <td><span style="font-size:12px;font-weight:700;color:${margenColor}">${margen}%</span></td>`:'';
     return`<tr style="${added?'background:rgba(34,197,94,.06);':''}">
-    <td><span style="font-family:'DM Mono',monospace;font-size:12px;color:var(--acc)">${m.codigo}</span></td>
-    <td style="font-weight:500">${q?resaltar(m.nombre,q):m.nombre}${added?` <span style="display:inline-flex;align-items:center;gap:3px;background:rgba(34,197,94,.15);border:1px solid rgba(34,197,94,.3);color:var(--ok);font-size:10px;font-weight:700;padding:1px 6px;border-radius:99px;vertical-align:middle;margin-left:4px"><i data-lucide="check" style="width:10px;height:10px;stroke-width:3"></i> EN COT.</span>`:''}</td>
-    <td><span style="font-size:12px;color:var(--t3)">${m.categoria_nombre||'\u2014'}</span></td>
-    <td style="color:var(--t3);font-size:12px">${m.unidad}</td>
+    <td><span style="font-family:'DM Mono',monospace;font-size:12px;color:var(--acc)">${esc(m.codigo)}</span></td>
+    <td style="font-weight:500">${q?resaltar(m.nombre,q):esc(m.nombre)}${added?` <span style="display:inline-flex;align-items:center;gap:3px;background:rgba(34,197,94,.15);border:1px solid rgba(34,197,94,.3);color:var(--ok);font-size:10px;font-weight:700;padding:1px 6px;border-radius:99px;vertical-align:middle;margin-left:4px"><i data-lucide="check" style="width:10px;height:10px;stroke-width:3"></i> EN COT.</span>`:''}</td>
+    <td><span style="font-size:12px;color:var(--t3)">${esc(m.categoria_nombre||'\u2014')}</span></td>
+    <td style="color:var(--t3);font-size:12px">${esc(m.unidad)}</td>
     ${adminTds}
     <td style="font-family:'DM Mono',monospace;font-weight:700;color:var(--acc)">$${parseFloat(m.precio_venta).toFixed(2)}</td>
     <td>${added
@@ -606,7 +610,7 @@ function buscarNcItems(){
     const res=mats.filter(m=>match(`${m.nombre} ${m.codigo} ${m.categoria_nombre||''}`,q)).slice(0,10);
     if(!res.length){drop.innerHTML=`<div style="padding:12px 14px;color:var(--t3);font-size:13px">Sin resultados para "${q}"</div>`;drop.style.display='block';return;}
     drop.innerHTML=res.map(m=>`<div class="ri" onclick="addItem(${m.id});sSet('nc-bi','');document.getElementById('nc-results-drop').style.display='none';toast('Agregado \u2713','ok')">
-      <div><div class="ri-name">${resaltar(m.nombre,q)}</div><div class="ri-meta">${m.codigo} \u00b7 ${m.unidad} \u00b7 ${m.categoria_nombre||'Sin cat.'}</div></div>
+      <div><div class="ri-name">${resaltar(m.nombre,q)}</div><div class="ri-meta">${esc(m.codigo)} \u00b7 ${esc(m.unidad)} \u00b7 ${esc(m.categoria_nombre||'Sin cat.')}</div></div>
       <div class="ri-price">$${parseFloat(m.precio_venta).toFixed(2)}</div>
     </div>`).join('');
     drop.style.display='block';
@@ -641,9 +645,9 @@ function buscarClienteNc(){
     const res=clis.filter(c=>match(`${c.nombre} ${c.empresa||''} ${c.ruc_cedula||''} ${c.email||''}`,q)).slice(0,8);
     if(!res.length){drop.innerHTML=`<div style="padding:12px 14px;color:var(--t3);font-size:13px">Sin resultados</div>`;drop.style.display='block';return;}
     drop.innerHTML=res.map(c=>`<div style="padding:10px 14px;cursor:pointer;border-bottom:1px solid var(--bd);transition:background .1s" onmouseover="this.style.background='var(--s3)'" onmouseout="this.style.background=''" onclick="seleccionarClienteNc(${c.id})">
-      <div style="font-size:13px;font-weight:600;color:var(--t1)">${c.nombre}${c.empresa?` <span style="font-weight:400;color:var(--t3);font-size:12px">/ ${c.empresa}</span>`:''}${c._compartido?` <span style="font-size:10px;background:rgba(200,160,0,.18);color:var(--acc);border-radius:4px;padding:1px 5px;vertical-align:middle">compartido</span>`:''}</div>
-      ${c.ruc_cedula?`<div style="font-size:11px;color:var(--t3)">RUC: ${c.ruc_cedula}${c.telefono?` · ${c.telefono}`:''}</div>`:''}
-      ${c._compartidoPor?`<div style="font-size:10px;color:var(--t3)">Por: ${c._compartidoPor}</div>`:''}
+      <div style="font-size:13px;font-weight:600;color:var(--t1)">${esc(c.nombre)}${c.empresa?` <span style="font-weight:400;color:var(--t3);font-size:12px">/ ${esc(c.empresa)}</span>`:''}${c._compartido?` <span style="font-size:10px;background:rgba(200,160,0,.18);color:var(--acc);border-radius:4px;padding:1px 5px;vertical-align:middle">compartido</span>`:''}</div>
+      ${c.ruc_cedula?`<div style="font-size:11px;color:var(--t3)">RUC: ${esc(c.ruc_cedula)}${c.telefono?` · ${esc(c.telefono)}`:''}</div>`:''}
+      ${c._compartidoPor?`<div style="font-size:10px;color:var(--t3)">Por: ${esc(c._compartidoPor)}</div>`:''}
     </div>`).join('');
     drop.style.display='block';
   },120);
@@ -700,7 +704,7 @@ async function prepEditarCot(id){
   const eyebrow=document.querySelector('.nc-eyebrow');
   const title=document.querySelector('.nc-title');
   if(eyebrow)eyebrow.textContent=`Editando cotizaci\u00f3n`;
-  if(title)title.innerHTML=`<i data-lucide="pencil" style="width:26px;height:26px;stroke-width:2;color:var(--acc)"></i> ${r.numero}`;
+  if(title)title.innerHTML=`<i data-lucide="pencil" style="width:26px;height:26px;stroke-width:2;color:var(--acc)"></i> ${esc(r.numero)}`;
   refreshIcons();
   toast(`Editando ${r.numero} \u2014 guarda para actualizar`,'info');
 }
@@ -757,8 +761,8 @@ function generarVP(){
         </div>
         <div style="text-align:right">
           <div style="font-size:22px;font-weight:800;color:var(--t1)">COTIZACI\u00d3N</div>
-          <div style="font-family:'DM Mono',monospace;color:var(--acc);font-size:14px;font-weight:700">${num}</div>
-          <div style="color:var(--t3);font-size:12px;margin-top:3px">${fechaFmt} &middot; V\u00e1lida ${validez} d\u00edas</div>
+          <div style="font-family:'DM Mono',monospace;color:var(--acc);font-size:14px;font-weight:700">${esc(num)}</div>
+          <div style="color:var(--t3);font-size:12px;margin-top:3px">${fechaFmt} &middot; V\u00e1lida ${esc(validez)} d\u00edas</div>
         </div>
       </div>
       <div style="border-top:2px solid var(--acc);margin-bottom:18px"></div>
@@ -770,21 +774,21 @@ function generarVP(){
         </div>
         <div>
           <div style="font-size:10px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:var(--t3);margin-bottom:8px">CLIENTE</div>
-          <div style="font-weight:600;font-size:14px">${cliente}</div>
-          ${ruc?`<div style="color:var(--t2);font-size:12px">RUC/C.I.: ${ruc}</div>`:''}
-          ${tel?`<div style="color:var(--t2);font-size:12px">Tel: ${tel}</div>`:''}
-          ${eml?`<div style="color:var(--t2);font-size:12px">${eml}</div>`:''}
-          ${dir?`<div style="color:var(--t2);font-size:12px">${dir}</div>`:''}
+          <div style="font-weight:600;font-size:14px">${esc(cliente)}</div>
+          ${ruc?`<div style="color:var(--t2);font-size:12px">RUC/C.I.: ${esc(ruc)}</div>`:''}
+          ${tel?`<div style="color:var(--t2);font-size:12px">Tel: ${esc(tel)}</div>`:''}
+          ${eml?`<div style="color:var(--t2);font-size:12px">${esc(eml)}</div>`:''}
+          ${dir?`<div style="color:var(--t2);font-size:12px">${esc(dir)}</div>`:''}
         </div>
       </div>
-      ${desc_txt?`<div style="margin-bottom:16px;padding:10px 14px;background:var(--s2);border-radius:8px;border-left:3px solid var(--acc);font-size:13px;color:var(--t2)">${desc_txt}</div>`:''}
+      ${desc_txt?`<div style="margin-bottom:16px;padding:10px 14px;background:var(--s2);border-radius:8px;border-left:3px solid var(--acc);font-size:13px;color:var(--t2)">${esc(desc_txt)}</div>`:''}
       <div style="overflow-x:auto;margin-bottom:18px">
         <table><thead><tr><th>#</th><th>Descripci\u00f3n</th><th>Cant.</th><th>Unidad</th><th>P. Unit.</th><th style="text-align:center">IVA</th><th style="text-align:right">Subtotal</th></tr></thead>
         <tbody>${todos.map((it,i)=>{const ivp=normalizarIvaPct(it);return`<tr>
           <td style="color:var(--t3);font-size:12px">${i+1}</td>
-          <td style="font-weight:500">${it.descripcion||'\u2014'}</td>
+          <td style="font-weight:500">${esc(it.descripcion||'\u2014')}</td>
           <td style="text-align:center;font-family:'DM Mono',monospace">${it.cantidad}</td>
-          <td style="color:var(--t3)">${it.unidad}</td>
+          <td style="color:var(--t3)">${esc(it.unidad)}</td>
           <td style="font-family:'DM Mono',monospace">$${it.precio_unitario.toFixed(2)}</td>
           <td style="text-align:center;font-size:11px;font-weight:600;color:var(--t2)">${ivp<=0?'No':ivp+'%'}</td>
           <td style="font-family:'DM Mono',monospace;font-weight:700;text-align:right">$${(it.cantidad*it.precio_unitario).toFixed(2)}</td>
@@ -800,8 +804,8 @@ function generarVP(){
           </div>
         </div>
       </div>
-      ${forma?`<div style="font-size:13px;color:var(--t2);margin-bottom:10px"><strong style="color:var(--t1)">Forma de pago:</strong> ${forma}</div>`:''}
-      ${notas?`<div style="padding:12px 14px;background:var(--s2);border-radius:8px;font-size:13px;color:var(--t2)"><strong style="color:var(--t1)">Notas y condiciones:</strong><br/>${notas}</div>`:''}
+      ${forma?`<div style="font-size:13px;color:var(--t2);margin-bottom:10px"><strong style="color:var(--t1)">Forma de pago:</strong> ${esc(forma)}</div>`:''}
+      ${notas?`<div style="padding:12px 14px;background:var(--s2);border-radius:8px;font-size:13px;color:var(--t2)"><strong style="color:var(--t1)">Notas y condiciones:</strong><br/>${esc(notas)}</div>`:''}
     </div>`;
   refreshIcons();
 }
@@ -847,7 +851,7 @@ async function guardarCot(){
     const eyebrow=document.querySelector('.nc-eyebrow');
     const title=document.querySelector('.nc-title');
     if(eyebrow)eyebrow.textContent='Editando cotizaci\u00f3n';
-    if(title)title.innerHTML=`<i data-lucide="pencil" style="width:26px;height:26px;stroke-width:2;color:var(--acc)"></i> ${r.numero}`;
+    if(title)title.innerHTML=`<i data-lucide="pencil" style="width:26px;height:26px;stroke-width:2;color:var(--acc)"></i> ${esc(r.numero)}`;
     refreshIcons();
   }
   actualizarContadores();
@@ -2158,8 +2162,8 @@ function renderCatsAdmin(){
   if(!cats.length){el.innerHTML='<div class="empty"><p>Sin categor\u00edas</p></div>';return;}
   el.innerHTML=`<table><thead><tr><th>Nombre</th><th>Descripci\u00f3n</th><th>Materiales</th></tr></thead>
   <tbody>${cats.map(c=>`<tr>
-    <td style="font-weight:600">${c.nombre}</td>
-    <td style="color:var(--t3)">${c.descripcion||'\u2014'}</td>
+    <td style="font-weight:600">${esc(c.nombre)}</td>
+    <td style="color:var(--t3)">${esc(c.descripcion||'\u2014')}</td>
     <td style="color:var(--t3);font-size:12px">${mats.filter(m=>m.categoria_id===c.id).length} materiales</td>
   </tr>`).join('')}</tbody></table>`;
 }
@@ -2201,8 +2205,8 @@ async function cargarUsuarios(){
   const isPrincipalAdmin=usuario?.rol==='admin';
   el.innerHTML=`<table><thead><tr><th>Nombre</th><th>Email</th><th>Rol / Nivel</th><th>Acceso Admin</th><th>Compartir datos</th><th>Estado</th></tr></thead>
   <tbody>${usuarios.map(u=>`<tr>
-    <td style="font-weight:600">${u.nombre}</td>
-    <td style="color:var(--t3);font-size:13px">${u.email}</td>
+    <td style="font-weight:600">${esc(u.nombre)}</td>
+    <td style="color:var(--t3);font-size:13px">${esc(u.email)}</td>
     <td>${rolIconHTML(u)}</td>
     <td>${u.rol!=='admin'?`<div style="display:flex;align-items:center;gap:8px">
       ${isPrincipalAdmin?`<div onclick="togglePermisoAdmin(${u.id},${u.permisos==='admin'?'false':'true'})"
@@ -2522,7 +2526,7 @@ function setSistema(sys) {
   // Update circuito select
   const sel = document.getElementById('cc-circuito');
   if (sel) {
-    sel.innerHTML = cfg.circuitos.map(c => `<option value="${c.value}">${c.label}</option>`).join('');
+    sel.innerHTML = cfg.circuitos.map(c => `<option value="${c.value}">${esc(c.label)}</option>`).join('');
     sel.value = cfg.defaultCircuito;
   }
   calcCable();
@@ -2703,7 +2707,7 @@ function calcCable() {
     <!-- Detalle de los dos criterios independientes -->
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px">
       <div style="background:rgba(34,197,94,.06);border:1px solid rgba(34,197,94,.2);border-radius:10px;padding:10px 14px">
-        <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--ok);margin-bottom:4px">⚡ Criterio A — Ampacidad NEC 310.15 · ${(TEMPCOL_MAP[window._ccTempCol||'cu90']||TEMPCOL_MAP['cu90']).label}</div>
+        <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--ok);margin-bottom:4px">⚡ Criterio A — Ampacidad NEC 310.15 · ${esc((TEMPCOL_MAP[window._ccTempCol||'cu90']||TEMPCOL_MAP['cu90']).label)}</div>
         <div style="font-family:'DM Mono',monospace;font-weight:700;color:var(--t1)">AWG ${awgPorAmpacidad ? awgPorAmpacidad[0] : '—'}</div>
         <div style="font-size:11px;color:var(--t3);margin-top:2px">Cap. ${awgPorAmpacidad ? awgPorAmpacidad[colIdx] : '—'} A ≥ ${IdCorr.toFixed(1)} A requeridos — <strong style="color:var(--ok)">Seguridad térmica garantizada</strong></div>
       </div>
@@ -2714,7 +2718,7 @@ function calcCable() {
       </div>
     </div>
     <div style="background:rgba(245,200,0,.06);border:1px solid rgba(245,200,0,.18);border-radius:10px;padding:12px;font-size:12px;color:var(--t2);margin-top:10px">
-      <strong style="color:var(--acc)">Norma aplicada:</strong> NEC 310.15(B)(16) · NTE INEN 2345 · Aislamiento: <strong style="color:var(--t1)">${(TEMPCOL_MAP[window._ccTempCol||'cu90']||TEMPCOL_MAP['cu90']).label}</strong> · Factor temp: ${(tempF*100).toFixed(0)}% · Agrupamiento: ${(agrupF*100).toFixed(0)}%
+      <strong style="color:var(--acc)">Norma aplicada:</strong> NEC 310.15(B)(16) · NTE INEN 2345 · Aislamiento: <strong style="color:var(--t1)">${esc((TEMPCOL_MAP[window._ccTempCol||'cu90']||TEMPCOL_MAP['cu90']).label)}</strong> · Factor temp: ${(tempF*100).toFixed(0)}% · Agrupamiento: ${(agrupF*100).toFixed(0)}%
       · ${(tipoMotor===1||tipoMotor===2)?'NEC 430.22 motor (×1.25)':'Carga general'} · Sistema: <strong style="color:var(--t1)">${SISTEMAS_EC[sys]?.label || sys}</strong>
       · <strong style="color:var(--acc)">Calibre = MAX(Criterio A, Criterio B)</strong>
     </div>
@@ -2850,7 +2854,7 @@ function renderCargas() {
          </select>`;
 
     return `<tr>
-      <td><input class="bc-inp" value="${c.desc}" placeholder="Descripción…"
+      <td><input class="bc-inp" value="${esc(c.desc)}" placeholder="Descripción…"
         oninput="cargas[${i}].desc=this.value" style="min-width:130px"/></td>
       <td style="text-align:center">
         <input class="bc-inp" type="number" min="1" max="999" value="${cant}"
@@ -3498,7 +3502,7 @@ function renderCargasEspecialesList() {
   }
   el.innerHTML = bcCargasEspeciales.map((c,i) => `
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-      <input class="bc-inp" placeholder="Descripción (ej: Cocina eléctrica)" value="${c.desc||''}"
+      <input class="bc-inp" placeholder="Descripción (ej: Cocina eléctrica)" value="${esc(c.desc||'')}"
         oninput="bcCargasEspeciales[${i}].desc=this.value" style="flex:1;min-width:140px"/>
       <select class="bc-inp" style="width:180px" onchange="_bcCEDesdeTabla3(${i},this.value)">
         <option value="">Potencia manual…</option>
@@ -3543,7 +3547,7 @@ function recalcVivienda() {
       <div class="calc-result-grid" style="grid-template-columns:repeat(auto-fill,minmax(170px,1fr))">
         <div class="calc-card">
           <div class="calc-card-lbl"><i data-lucide="home" style="width:12px;height:12px"></i> Clasificación (Tabla 1)</div>
-          <div class="calc-card-val" style="font-size:16px;color:var(--t1)">${calc.clasif.tipo}</div>
+          <div class="calc-card-val" style="font-size:16px;color:var(--t1)">${esc(calc.clasif.tipo)}</div>
           <div class="calc-card-sub">${bcVivienda.areaM2} m² · ${calc.nCircIlum} circ. ilum. · ${calc.nCircTc} circ. tc.</div>
         </div>
         <div class="calc-card">
@@ -3634,7 +3638,7 @@ function renderAparatos() {
     tb.innerHTML = aparatos.map((a,i) => {
       const r = calcularAparatoFila(a);
       return `<tr>
-        <td><input class="bc-inp" value="${a.desc||''}" placeholder="Descripción"
+        <td><input class="bc-inp" value="${esc(a.desc||'')}" placeholder="Descripción"
           oninput="aparatos[${i}].desc=this.value" style="min-width:140px"/></td>
         <td><input class="bc-inp" type="number" min="0" value="${a.cantidad}"
           oninput="aparatos[${i}].cantidad=parseFloat(this.value)||0;renderAparatos()" style="width:60px"/></td>
@@ -3799,7 +3803,7 @@ function renderSubtablerosPanel() {
   // Selector de subtablero activo (no se apila — solo se muestra el seleccionado)
   selEl.innerHTML = `<div class="calc-radio-group" style="height:32px;flex-wrap:wrap">` +
     bcSubtableros.map((st,i)=>`<button type="button" class="calc-radio-btn ${i===_bcSubtableroActivo?'on':''}"
-      onclick="_bcSubtableroActivo=${i};renderSubtablerosPanel()">${st.codigo} · ${st.nombre}</button>`).join('') +
+      onclick="_bcSubtableroActivo=${i};renderSubtablerosPanel()">${esc(st.codigo)} · ${esc(st.nombre)}</button>`).join('') +
     `</div>`;
   const si = _bcSubtableroActivo;
   const st = bcSubtableros[si];
@@ -3813,9 +3817,9 @@ function renderSubtablerosPanel() {
     </div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:14px">
       <div class="bc-config-field"><label class="pf-label">Nombre</label>
-        <input class="bc-inp" value="${st.nombre}" oninput="bcSubtableros[${si}].nombre=this.value" style="width:100%"/></div>
+        <input class="bc-inp" value="${esc(st.nombre)}" oninput="bcSubtableros[${si}].nombre=this.value" style="width:100%"/></div>
       <div class="bc-config-field"><label class="pf-label">Código</label>
-        <input class="bc-inp" value="${st.codigo}" oninput="bcSubtableros[${si}].codigo=this.value" style="width:100%"/></div>
+        <input class="bc-inp" value="${esc(st.codigo)}" oninput="bcSubtableros[${si}].codigo=this.value" style="width:100%"/></div>
       <div class="bc-config-field"><label class="pf-label">N° fases</label>
         <select class="bc-inp" onchange="bcSubtableros[${si}].fases=parseInt(this.value);renderSubtablerosPanel()" style="width:100%">
           <option value="1" ${st.fases===1?'selected':''}>Monofásico</option>
@@ -3845,7 +3849,7 @@ function renderSubtablerosPanel() {
           ${calc.filas.map((f,ci) => `
           <tr>
             <td><input class="bc-inp" style="width:50px" value="${f.circ}" oninput="bcSubtableros[${si}].circuitos[${ci}].circ=this.value"/></td>
-            <td><input class="bc-inp" style="min-width:130px" value="${f.desc}" oninput="bcSubtableros[${si}].circuitos[${ci}].desc=this.value"/></td>
+            <td><input class="bc-inp" style="min-width:130px" value="${esc(f.desc)}" oninput="bcSubtableros[${si}].circuitos[${ci}].desc=this.value"/></td>
             <td><input class="bc-inp" type="number" style="width:55px" value="${f.puntos}" oninput="bcSubtableros[${si}].circuitos[${ci}].puntos=parseFloat(this.value)||0;renderSubtablerosPanel()"/></td>
             <td><select class="bc-inp" style="width:60px" onchange="bcSubtableros[${si}].circuitos[${ci}].fases=parseInt(this.value);renderSubtablerosPanel()">
               <option value="1" ${f.fases===1?'selected':''}>1</option><option value="2" ${f.fases===2?'selected':''}>2</option><option value="3" ${f.fases===3?'selected':''}>3</option>
@@ -3924,7 +3928,7 @@ function renderTableroPrincipal() {
         <tbody>
           ${c.filas.map((f,i) => `
           <tr>
-            <td>${f.st.codigo} — ${f.st.nombre}</td>
+            <td>${esc(f.st.codigo)} — ${esc(f.st.nombre)}</td>
             <td>${f.st.fases}</td>
             <td>${bcTableroPrincipal.tension}</td>
             <td><input class="bc-inp" type="number" step="0.01" style="width:60px" value="${f.fp}"
@@ -4058,7 +4062,7 @@ function renderCaidaTension() {
         <tbody>
           ${tramos.map(t => `
           <tr>
-            <td>${t.desc}</td>
+            <td>${esc(t.desc)}</td>
             <td style="font-family:'DM Mono',monospace">${t.potenciaW.toFixed(0)}</td>
             <td><input class="bc-inp" type="number" style="width:70px" value="${t.L}"
               oninput="bcCaidaLong['${t.id}']=parseFloat(this.value)||1;renderCaidaTension()"/></td>
@@ -4155,7 +4159,7 @@ function renderFichaTecnica() {
       <div style="margin-bottom:12px">
         <div style="font-weight:700;color:var(--acc);font-size:12px;text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px">Clasificación y demanda — NEC-SB-IE</div>
         <table style="width:100%;font-size:12px;border-collapse:collapse">
-          <tr><td style="padding:3px 0;color:var(--t3)">Tipo de vivienda</td><td style="text-align:right;font-weight:600">${c.clasif.tipo} (${bcVivienda.areaM2} m²)</td></tr>
+          <tr><td style="padding:3px 0;color:var(--t3)">Tipo de vivienda</td><td style="text-align:right;font-weight:600">${esc(c.clasif.tipo)} (${bcVivienda.areaM2} m²)</td></tr>
           <tr><td style="padding:3px 0;color:var(--t3)">Circuitos mínimos</td><td style="text-align:right;font-weight:600">${c.nCircIlum} iluminación · ${c.nCircTc} tomacorrientes</td></tr>
           <tr><td style="padding:3px 0;color:var(--t3)">Demanda iluminación</td><td style="text-align:right;font-family:'DM Mono',monospace">${c.demIlum.toFixed(0)} W</td></tr>
           <tr><td style="padding:3px 0;color:var(--t3)">Demanda tomacorrientes</td><td style="text-align:right;font-family:'DM Mono',monospace">${c.demTc.toFixed(0)} W</td></tr>
@@ -4181,7 +4185,7 @@ function renderFichaTecnica() {
       <div style="margin-bottom:12px">
         <div style="font-weight:700;color:var(--acc);font-size:12px;text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px">Subtableros (${bcSubtableros.length}) y Tablero Principal</div>
         <table style="width:100%;font-size:12px;border-collapse:collapse">
-          ${bcSubtableros.map(st => `<tr><td style="padding:3px 0;color:var(--t3)">${st.codigo} — ${st.nombre}</td><td style="text-align:right;font-family:'DM Mono',monospace">${st.circuitos.length} circuitos</td></tr>`).join('')}
+          ${bcSubtableros.map(st => `<tr><td style="padding:3px 0;color:var(--t3)">${esc(st.codigo)} — ${esc(st.nombre)}</td><td style="text-align:right;font-family:'DM Mono',monospace">${st.circuitos.length} circuitos</td></tr>`).join('')}
           ${tp ? `
           <tr><td style="padding:3px 0;color:var(--t3)">P instalada total</td><td style="text-align:right;font-family:'DM Mono',monospace">${(tp.Htotal/1000).toFixed(2)} kW</td></tr>
           <tr><td style="padding:4px 0;font-weight:700">Protección general / conductor</td><td style="text-align:right;font-weight:700;color:var(--acc)">${bcTableroPrincipal.fases}P-${tp.breakerGral}A · ${tp.awgFaseNeutro[0]}</td></tr>` : ''}
@@ -4210,7 +4214,7 @@ function renderFichaTecnica() {
     const IbMin = Ic*(factorM>1?2.5:1.25);
     const brkRec = BREAKERS_STD.find(b=>b>=IbMin)||2000;
     return `<tr>
-      <td style="padding:3px 4px">${i+1}. ${c.desc||'Circuito'}</td>
+      <td style="padding:3px 4px">${i+1}. ${esc(c.desc||'Circuito')}</td>
       <td style="padding:3px 4px;text-align:center">${isMono2f?'L1+L2':c.fase}</td>
       <td style="padding:3px 4px;text-align:right;font-family:'DM Mono',monospace">${pd.toFixed(0)} W</td>
       <td style="padding:3px 4px;text-align:right;font-family:'DM Mono',monospace">AWG ${awgRow?awgRow[0]:'—'}</td>
@@ -4227,9 +4231,9 @@ function renderFichaTecnica() {
       </div>
       <div style="padding:16px 20px">
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px 16px;margin-bottom:14px;font-size:12px">
-          <div><span style="color:var(--t3)">Proyecto:</span> <strong>${nombre}</strong></div>
-          <div><span style="color:var(--t3)">Cliente:</span> <strong>${cliente}</strong></div>
-          <div><span style="color:var(--t3)">Ubicación:</span> <strong>${ubicacion}</strong></div>
+          <div><span style="color:var(--t3)">Proyecto:</span> <strong>${esc(nombre)}</strong></div>
+          <div><span style="color:var(--t3)">Cliente:</span> <strong>${esc(cliente)}</strong></div>
+          <div><span style="color:var(--t3)">Ubicación:</span> <strong>${esc(ubicacion)}</strong></div>
           <div><span style="color:var(--t3)">Sistema:</span> <strong>${(BC_SISTEMAS[_bcSistema]||{}).label||_bcSistema}</strong></div>
         </div>
         ${bloqueModo}
@@ -4320,7 +4324,7 @@ function calcProtecciones() {
       </div>
     </div>
     <div style="background:rgba(245,200,0,.06);border:1px solid rgba(245,200,0,.2);border-radius:8px;padding:12px;font-size:12px;color:var(--t2);margin-bottom:12px">
-      <strong style="color:var(--acc)">${f.label}:</strong> ${f.nota}
+      <strong style="color:var(--acc)">${esc(f.label)}:</strong> ${esc(f.nota)}
     </div>
   `;
 
@@ -4461,7 +4465,7 @@ function _renderUsuariosLista(){
     const sel=miCompartirCon.includes(u.id);
     return `<div onclick="_toggleUsuarioCon(${u.id})" style="cursor:pointer;display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:8px;border:1px solid ${sel?'var(--acc)':'var(--bd2)'};background:${sel?'var(--acc-dim,rgba(200,160,0,.12))':'var(--s2)'}; transition:.15s">
       <div style="width:18px;height:18px;border-radius:50%;background:var(--s3);border:1px solid var(--bd2);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:var(--t2)">${(u.nombre||'?')[0].toUpperCase()}</div>
-      <span style="font-size:12px;font-weight:${sel?'600':'400'};color:${sel?'var(--acc)':'var(--t2)'}">${u.nombre}</span>
+      <span style="font-size:12px;font-weight:${sel?'600':'400'};color:${sel?'var(--acc)':'var(--t2)'}">${esc(u.nombre)}</span>
       ${sel?'<i data-lucide="check" style="width:12px;height:12px;color:var(--acc)"></i>':''}
     </div>`;
   }).join('');
@@ -4543,11 +4547,11 @@ async function cargarEquipo(){
     } else {
       tblCots.innerHTML=`<table><thead><tr><th>N°</th><th>Título / Cliente</th><th>Estado</th><th>Total</th><th>Usuario</th><th>Acciones</th></tr></thead>
         <tbody>${rq.map(c=>`<tr>
-          <td style="font-size:11px;color:var(--t3)">${c.numero||'—'}</td>
-          <td><div style="font-weight:500;color:var(--t1)">${c.titulo||'—'}</div><div style="font-size:11px;color:var(--t3)">${c.cliente_nombre||'Sin cliente'}</div></td>
-          <td><span class="badge ${c.estado==='aprobada'?'ok':c.estado==='rechazada'?'err':'warn'}">${c.estado||'—'}</span></td>
+          <td style="font-size:11px;color:var(--t3)">${esc(c.numero||'—')}</td>
+          <td><div style="font-weight:500;color:var(--t1)">${esc(c.titulo||'—')}</div><div style="font-size:11px;color:var(--t3)">${esc(c.cliente_nombre||'Sin cliente')}</div></td>
+          <td><span class="badge ${c.estado==='aprobada'?'ok':c.estado==='rechazada'?'err':'warn'}">${esc(c.estado||'—')}</span></td>
           <td style="font-weight:600">$${(+c.total||0).toFixed(2)}</td>
-          <td style="font-size:12px;color:var(--t3)">${c.usuario_nombre||'—'}</td>
+          <td style="font-size:12px;color:var(--t3)">${esc(c.usuario_nombre||'—')}</td>
           <td><button class="btn btn-ghost" style="height:28px;font-size:11px;padding:0 8px" onclick="editarCotCompartida(${c.id})"><i data-lucide="pencil" style="width:13px;height:13px"></i> Editar</button></td>
         </tr>`).join('')}</tbody></table>`;
     }
@@ -4562,11 +4566,11 @@ async function cargarEquipo(){
     } else {
       tblClis.innerHTML=`<table><thead><tr><th>Nombre</th><th>Empresa</th><th>Teléfono</th><th>Email</th><th>Compartido por</th></tr></thead>
         <tbody>${rc.map(c=>`<tr>
-          <td style="font-weight:500">${c.nombre}</td>
-          <td style="color:var(--t2)">${c.empresa||'—'}</td>
-          <td style="color:var(--t3)">${c.telefono||'—'}</td>
-          <td style="color:var(--t3)">${c.email||'—'}</td>
-          <td style="font-size:12px;color:var(--t3)">${c.usuario_nombre||'—'}</td>
+          <td style="font-weight:500">${esc(c.nombre)}</td>
+          <td style="color:var(--t2)">${esc(c.empresa||'—')}</td>
+          <td style="color:var(--t3)">${esc(c.telefono||'—')}</td>
+          <td style="color:var(--t3)">${esc(c.email||'—')}</td>
+          <td style="font-size:12px;color:var(--t3)">${esc(c.usuario_nombre||'—')}</td>
         </tr>`).join('')}</tbody></table>`;
     }
     // Merge shared clients into clis for search
@@ -4614,7 +4618,7 @@ async function editarCotCompartida(id){
   const eyebrow=document.querySelector('.nc-eyebrow');
   const title=document.querySelector('.nc-title');
   if(eyebrow)eyebrow.textContent='Editando cotización compartida';
-  if(title)title.innerHTML=`<i data-lucide="pencil" style="width:26px;height:26px;stroke-width:2;color:var(--acc)"></i> ${r.numero||'Cotización'}`;
+  if(title)title.innerHTML=`<i data-lucide="pencil" style="width:26px;height:26px;stroke-width:2;color:var(--acc)"></i> ${esc(r.numero||'Cotización')}`;
   refreshIcons();
   toast(`Editando "${r.numero}" de ${r.usuario_nombre||'otro usuario'}. Guarda para actualizar.`,'info');
 }
@@ -4769,7 +4773,7 @@ function calcTablero() {
     return `<div style="display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--s2);border:1px solid var(--bd);border-radius:8px;border-left:3px solid ${tc.color}">
       <span style="font-size:18px">${tc.icon}</span>
       <div style="flex:1;min-width:0">
-        <div style="font-weight:700;font-size:12px;color:${tc.color}">${tc.label}</div>
+        <div style="font-weight:700;font-size:12px;color:${tc.color}">${esc(tc.label)}</div>
         <div style="font-size:11px;color:var(--t3)">${lista.length} circuito${lista.length!==1?'s':''} · ${(totalPD/1000).toFixed(2)} kW demanda</div>
       </div>
       <div style="font-family:'DM Mono',monospace;font-weight:800;font-size:13px;color:${tc.color}">${lista.length}</div>
@@ -4827,7 +4831,7 @@ function calcTablero() {
       </div>
       <span class="breaker-amp" style="color:${tc.color}">${c.brkRec}A</span>
       <div class="breaker-info">
-        <div class="breaker-desc" title="${c.desc}">${String(i+1).padStart(2,'0')}. ${c.desc}</div>
+        <div class="breaker-desc" title="${esc(c.desc)}">${String(i+1).padStart(2,'0')}. ${esc(c.desc)}</div>
         <div class="breaker-sub">AWG ${c.awg} · EMT ${c.conduit} · ${c.vCarga}V</div>
       </div>
       <span style="font-size:10px;color:${tc.color}">${tc.icon}</span>
@@ -4885,9 +4889,9 @@ function calcTablero() {
               const tc = TIPO_COLOR[c.tipo] || TIPO_COLOR.otro;
               return `<tr style="border-bottom:1px solid var(--bd);transition:background .1s" onmouseover="this.style.background='rgba(255,255,255,.025)'" onmouseout="this.style.background=''">
                 <td style="padding:8px 10px;font-family:'DM Mono',monospace;font-weight:700;color:var(--t3)">${String(i+1).padStart(2,'0')}</td>
-                <td style="padding:8px 10px;font-weight:600;color:var(--t1)">${c.desc}</td>
+                <td style="padding:8px 10px;font-weight:600;color:var(--t1)">${esc(c.desc)}</td>
                 <td style="padding:8px 10px">
-                  <span style="font-size:11px;font-weight:600;color:${tc.color};background:${tc.bg};padding:2px 8px;border-radius:4px">${tc.icon} ${tc.label}</span>
+                  <span style="font-size:11px;font-weight:600;color:${tc.color};background:${tc.bg};padding:2px 8px;border-radius:4px">${tc.icon} ${esc(tc.label)}</span>
                 </td>
                 <td style="padding:8px 10px;text-align:right;font-family:'DM Mono',monospace;color:var(--t2)">${c.cant}</td>
                 <td style="padding:8px 10px;text-align:right;font-family:'DM Mono',monospace;color:var(--t2)">${c.vCarga}V</td>
@@ -5188,10 +5192,10 @@ async function abrirHistorialCalcCable(){
             <i data-lucide="cable" style="width:18px;height:18px"></i>
           </div>
           <div style="flex:1;min-width:0">
-            <div style="font-weight:700;font-size:13px;color:var(--t1);margin-bottom:2px">${c.nombre}</div>
-            ${c.cliente?`<div style="font-size:12px;color:var(--t3);margin-bottom:2px">📁 ${c.cliente}</div>`:''}
-            ${c.ubicacion?`<div style="font-size:11px;color:var(--t3);margin-bottom:4px">📝 ${c.ubicacion}</div>`:''}
-            <div style="font-size:11px;color:var(--t3);font-family:'DM Mono',monospace">${_ccResumenSnap(snap)}</div>
+            <div style="font-weight:700;font-size:13px;color:var(--t1);margin-bottom:2px">${esc(c.nombre)}</div>
+            ${c.cliente?`<div style="font-size:12px;color:var(--t3);margin-bottom:2px">📁 ${esc(c.cliente)}</div>`:''}
+            ${c.ubicacion?`<div style="font-size:11px;color:var(--t3);margin-bottom:4px">📝 ${esc(c.ubicacion)}</div>`:''}
+            <div style="font-size:11px;color:var(--t3);font-family:'DM Mono',monospace">${esc(_ccResumenSnap(snap))}</div>
             <div style="font-size:10px;color:var(--t3);margin-top:4px">🕒 ${fecha}</div>
           </div>
           <div style="display:flex;flex-direction:column;gap:6px;flex-shrink:0">
@@ -5688,10 +5692,10 @@ async function abrirHistorialProtecciones(){
             <i data-lucide="shield-alert" style="width:18px;height:18px"></i>
           </div>
           <div style="flex:1;min-width:0">
-            <div style="font-weight:700;font-size:13px;color:var(--t1);margin-bottom:2px">${c.nombre}</div>
-            ${c.cliente?`<div style="font-size:12px;color:var(--t3);margin-bottom:2px">📁 ${c.cliente}</div>`:''}
-            ${c.ubicacion?`<div style="font-size:11px;color:var(--t3);margin-bottom:4px">📝 ${c.ubicacion}</div>`:''}
-            <div style="font-size:11px;color:var(--t3);font-family:'DM Mono',monospace">${_prResumen(snap)}</div>
+            <div style="font-weight:700;font-size:13px;color:var(--t1);margin-bottom:2px">${esc(c.nombre)}</div>
+            ${c.cliente?`<div style="font-size:12px;color:var(--t3);margin-bottom:2px">📁 ${esc(c.cliente)}</div>`:''}
+            ${c.ubicacion?`<div style="font-size:11px;color:var(--t3);margin-bottom:4px">📝 ${esc(c.ubicacion)}</div>`:''}
+            <div style="font-size:11px;color:var(--t3);font-family:'DM Mono',monospace">${esc(_prResumen(snap))}</div>
             <div style="font-size:10px;color:var(--t3);margin-top:4px">🕒 ${fecha}</div>
           </div>
           <div style="display:flex;flex-direction:column;gap:6px;flex-shrink:0">
@@ -5962,10 +5966,10 @@ async function abrirHistorialTuberias(){
             <i data-lucide="circle-dashed" style="width:18px;height:18px"></i>
           </div>
           <div style="flex:1;min-width:0">
-            <div style="font-weight:700;font-size:13px;color:var(--t1);margin-bottom:2px">${c.nombre}</div>
-            ${c.cliente?`<div style="font-size:12px;color:var(--t3);margin-bottom:2px">📁 ${c.cliente}</div>`:''}
-            ${c.ubicacion?`<div style="font-size:11px;color:var(--t3);margin-bottom:4px">📝 ${c.ubicacion}</div>`:''}
-            <div style="font-size:11px;color:var(--t3);font-family:'DM Mono',monospace">${_tbResumen(snap)}</div>
+            <div style="font-weight:700;font-size:13px;color:var(--t1);margin-bottom:2px">${esc(c.nombre)}</div>
+            ${c.cliente?`<div style="font-size:12px;color:var(--t3);margin-bottom:2px">📁 ${esc(c.cliente)}</div>`:''}
+            ${c.ubicacion?`<div style="font-size:11px;color:var(--t3);margin-bottom:4px">📝 ${esc(c.ubicacion)}</div>`:''}
+            <div style="font-size:11px;color:var(--t3);font-family:'DM Mono',monospace">${esc(_tbResumen(snap))}</div>
             <div style="font-size:10px;color:var(--t3);margin-top:4px">🕒 ${fecha}</div>
           </div>
           <div style="display:flex;flex-direction:column;gap:6px;flex-shrink:0">
@@ -6231,10 +6235,10 @@ function abrirModalBalances() {
               <i data-lucide="${activo?'folder-open':'zap'}" style="width:18px;height:18px"></i>
             </div>
             <div style="flex:1;min-width:0">
-              <div style="font-weight:700;font-size:13px;color:var(--t1);margin-bottom:2px">${b.nombre}${activo?' <span style="font-size:10px;background:var(--acc);color:#000;border-radius:4px;padding:1px 6px;font-weight:700">ACTIVO</span>':''}</div>
-              ${b.cliente?`<div style="font-size:12px;color:var(--t3);margin-bottom:2px">📁 ${b.cliente}</div>`:''}
-              ${b.ubicacion?`<div style="font-size:11px;color:var(--t3);margin-bottom:4px">📝 ${b.ubicacion}</div>`:''}
-              <div style="font-size:11px;color:var(--t3);font-family:'DM Mono',monospace">${b.sistema||'120'}V · ${b.tipo||'residencial'} · ${(b.cargas||[]).length} circuito${(b.cargas||[]).length!==1?'s':''}</div>
+              <div style="font-weight:700;font-size:13px;color:var(--t1);margin-bottom:2px">${esc(b.nombre)}${activo?' <span style="font-size:10px;background:var(--acc);color:#000;border-radius:4px;padding:1px 6px;font-weight:700">ACTIVO</span>':''}</div>
+              ${b.cliente?`<div style="font-size:12px;color:var(--t3);margin-bottom:2px">📁 ${esc(b.cliente)}</div>`:''}
+              ${b.ubicacion?`<div style="font-size:11px;color:var(--t3);margin-bottom:4px">📝 ${esc(b.ubicacion)}</div>`:''}
+              <div style="font-size:11px;color:var(--t3);font-family:'DM Mono',monospace">${b.sistema||'120'}V · ${esc(b.tipo||'residencial')} · ${(b.cargas||[]).length} circuito${(b.cargas||[]).length!==1?'s':''}</div>
               <div style="font-size:10px;color:var(--t3);margin-top:4px">🕒 ${dStr}</div>
             </div>
             <div style="display:flex;flex-direction:column;gap:6px;flex-shrink:0">
@@ -6396,7 +6400,7 @@ function notaInitColorPicker() {
   if (!cp) return;
   cp.innerHTML = NOTA_COLORES.map(c =>
     `<div class="ncolor-dot${_notaColorSel === c.key ? ' sel' : ''}"
-      title="${c.label}"
+      title="${esc(c.label)}"
       onclick="notaSelColor('${c.key}')"
       style="width:22px;height:22px;border-radius:50%;
              background:${c.key === 'none' ? 'var(--bg)' : c.bg};
@@ -6493,7 +6497,7 @@ function notaRenderTagsSidebar() {
   const allTags = [...new Set(notasConMeta().flatMap(n => n.tags || []))];
   sb.innerHTML = allTags.map(t =>
     `<span class="ntag-pill${_notaTag === t ? ' active' : ''}"
-      onclick="notaFilterTag('${t}')">#${esc(t)}</span>`
+      onclick="notaFilterTag(${jsq(t)})">#${esc(t)}</span>`
   ).join('');
   if (allTags.length === 0) {
     sb.innerHTML = '<span style="font-size:11px;color:var(--t3);padding:0 6px">Sin etiquetas</span>';

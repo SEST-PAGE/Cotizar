@@ -1,12 +1,12 @@
 // ══════════════════════════════════════════════════════════════
-//  SEST · Service Worker  v1.2
+//  SEST · Service Worker  v1.3
 //  Estrategia:
 //    • Assets estáticos  → Cache First  (rápido, offline OK)
-//    • Llamadas /api/*   → Network First (datos siempre frescos)
+//    • Llamadas /api/*   → SOLO red (nunca se cachean: contienen datos privados de cada usuario)
 //    • Resto             → Network First con fallback a cache
 // ══════════════════════════════════════════════════════════════
 
-const CACHE_NAME   = 'sest-v1.2';
+const CACHE_NAME   = 'sest-v1.3';
 const OFFLINE_PAGE = '/dashboard.html';   // fallback si no hay red
 
 // Archivos que se precargan al instalar el SW
@@ -15,6 +15,10 @@ const PRECACHE_ASSETS = [
   '/dashboard.html',
   '/IVAConfig.js',
   '/logo.jpg',
+  '/vendor/lucide-0.460.0.min.js',
+  '/vendor/html2pdf-0.10.1.bundle.min.js',
+  '/vendor/jspdf-2.5.1.umd.min.js',
+  '/vendor/jspdf-autotable-3.5.31.min.js',
 ];
 
 // ── INSTALL: precarga assets clave ───────────────────────────
@@ -54,9 +58,10 @@ self.addEventListener('fetch', event => {
   if (!url.protocol.startsWith('http')) return;
   if (url.pathname.startsWith('/chrome-extension')) return;
 
-  // ── /api/* → Network First: siempre intentar red primero ──
+  // ── /api/* → solo red. NUNCA cachear: la caché no distingue usuarios y
+  //    en un equipo compartido filtraría clientes/cotizaciones de otra sesión.
   if (url.pathname.startsWith('/api/')) {
-    event.respondWith(networkFirst(request));
+    event.respondWith(networkOnly(request));
     return;
   }
 
@@ -91,20 +96,13 @@ async function cacheFirst(request) {
   }
 }
 
-/** Network First: intenta red, si falla usa caché */
-async function networkFirst(request) {
+/** Solo red: sin caché. Si no hay conexión devuelve un JSON de error */
+async function networkOnly(request) {
   try {
-    const response = await fetch(request);
-    if (response && response.status === 200) {
-      const cache = await caches.open(CACHE_NAME);
-      cache.put(request, response.clone());
-    }
-    return response;
+    return await fetch(request);
   } catch {
-    const cached = await caches.match(request);
-    if (cached) return cached;
     return new Response(
-      JSON.stringify({ _err: true, msg: 'Sin conexión con el servidor' }),
+      JSON.stringify({ error: 'Sin conexión con el servidor' }),
       { status: 503, headers: { 'Content-Type': 'application/json' } }
     );
   }

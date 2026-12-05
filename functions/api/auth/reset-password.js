@@ -5393,43 +5393,125 @@ var export_defaults = Qe.defaults;
 var export_types = Qe.types;
 
 // src/api/_lib/helpers.js
+var HttpError = class extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+};
 function getDb(env) {
   if (!env.DATABASE_URL) throw new Error("DATABASE_URL no configurada");
   return Ys(env.DATABASE_URL);
 }
-var PBKDF2_ITERATIONS = 1e5;
-async function hashPassword(password) {
-  const enc = new TextEncoder();
-  const keyMaterial = await crypto.subtle.importKey(
-    "raw",
-    enc.encode(password),
-    "PBKDF2",
-    false,
-    ["deriveBits"]
-  );
-  const salt = crypto.getRandomValues(new Uint8Array(16));
-  const bits = await crypto.subtle.deriveBits(
-    { name: "PBKDF2", hash: "SHA-256", salt, iterations: PBKDF2_ITERATIONS },
-    keyMaterial,
-    256
-  );
-  const hashHex = Array.from(new Uint8Array(bits)).map((b) => b.toString(16).padStart(2, "0")).join("");
-  const saltHex = Array.from(salt).map((b) => b.toString(16).padStart(2, "0")).join("");
-  return `pbkdf2:${saltHex}:${hashHex}`;
+var schemaPromise = null;
+function ensureSchema(sql) {
+  if (!schemaPromise) {
+    schemaPromise = (async () => {
+      const stmts = [
+        sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS permisos VARCHAR(20) DEFAULT 'vendedor'`,
+        sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS apellido VARCHAR(100) DEFAULT ''`,
+        sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS cedula VARCHAR(20) DEFAULT ''`,
+        sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS compartir_datos BOOLEAN DEFAULT false`,
+        sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS compartir_cotizaciones BOOLEAN DEFAULT false`,
+        sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS compartir_clientes BOOLEAN DEFAULT false`,
+        sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS compartir_con JSONB DEFAULT '[]'`,
+        sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS modulos_config JSONB DEFAULT '{"notas":true,"calculadora":true,"cotizaciones":true}'::jsonb`,
+        // Se incrementa al cambiar la contraseña → invalida los tokens anteriores
+        sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS token_version INTEGER DEFAULT 0`,
+        sql`ALTER TABLE notes ADD COLUMN IF NOT EXISTS meta JSONB DEFAULT '{}'::jsonb`,
+        sql`CREATE TABLE IF NOT EXISTS electrical_projects (
+              id SERIAL PRIMARY KEY, user_id INTEGER, nombre TEXT NOT NULL, cliente TEXT, ubicacion TEXT,
+              tipo TEXT DEFAULT 'residencial', temp_f TEXT DEFAULT '1.0', sistema TEXT DEFAULT '120',
+              cargas JSONB NOT NULL DEFAULT '[]', created_at TIMESTAMPTZ DEFAULT NOW(), updated_at TIMESTAMPTZ DEFAULT NOW())`,
+        // Límite de intentos (login / registro / reset)
+        sql`CREATE TABLE IF NOT EXISTS login_attempts (
+              id BIGSERIAL PRIMARY KEY, clave VARCHAR(255) NOT NULL, creado_en TIMESTAMPTZ DEFAULT NOW())`,
+        sql`CREATE INDEX IF NOT EXISTS idx_login_attempts_clave ON login_attempts(clave, creado_en)`,
+        // Numeración de cotizaciones sin colisiones
+        sql`CREATE SEQUENCE IF NOT EXISTS cotizacion_seq`
+      ];
+      for (const s of stmts) {
+        try {
+          await s;
+        } catch (e) {
+          console.error("[schema]", e.message);
+        }
+      }
+    })().catch((e) => {
+      schemaPromise = null;
+      throw e;
+    });
+  }
+  return schemaPromise;
 }
-var corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET,POST,PUT,DELETE,OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type,Authorization"
-};
+var PBKDF2_ITERATIONS = 1e5;
+var hex = (buf) => Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+async function derive(password, salt) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+  return hex(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: PBKDF2_ITERATIONS }, key, 256));
+}
+async function hashPassword(password) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  return `pbkdf2:${hex(salt)}:${await derive(password, salt)}`;
+}
+function safeEqual(a2, b) {
+  const x2 = new TextEncoder().encode(String(a2 ?? ""));
+  const y2 = new TextEncoder().encode(String(b ?? ""));
+  let diff = x2.length ^ y2.length;
+  const n = Math.max(x2.length, y2.length);
+  for (let i = 0; i < n; i++) diff |= (x2[i] ?? 0) ^ (y2[i] ?? 0);
+  return diff === 0;
+}
+var DUMMY_HASH = `pbkdf2:${"00".repeat(16)}:${"00".repeat(32)}`;
+function clientIp(request) {
+  return request.headers.get("cf-connecting-ip") || "desconocida";
+}
+async function isRateLimited(sql, clave, max, minutos) {
+  const r = await sql`SELECT COUNT(*)::int AS n FROM login_attempts
+                      WHERE clave=${clave} AND creado_en > NOW() - make_interval(mins => ${minutos}::int)`;
+  return r[0].n >= max;
+}
+async function recordAttempt(sql, ...claves) {
+  for (const c of claves) await sql`INSERT INTO login_attempts(clave) VALUES(${c})`;
+  if (Math.random() < 0.05) await sql`DELETE FROM login_attempts WHERE creado_en < NOW() - INTERVAL '1 day'`;
+}
+function text(v2, max, label = "Campo") {
+  if (v2 == null) return "";
+  const s = String(v2).trim();
+  if (s.length > max) throw new HttpError(400, `${label} demasiado largo (m\xE1x. ${max} caracteres)`);
+  return s;
+}
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { "Content-Type": "application/json", ...corsHeaders }
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff"
+    }
   });
 }
 function cors204() {
-  return new Response(null, { status: 204, headers: corsHeaders });
+  return new Response(null, { status: 204 });
+}
+function fail(tag, err) {
+  if (err instanceof HttpError) return json({ error: err.message }, err.status);
+  if (err && err.code === "23505") return json({ error: "El registro ya existe (valor duplicado)" }, 409);
+  if (err && err.code === "23503") return json({ error: "Referencia inv\xE1lida (registro relacionado no existe)" }, 400);
+  if (err && err.code === "22003") return json({ error: "Un valor num\xE9rico est\xE1 fuera de rango" }, 400);
+  console.error(`[${tag}]`, err);
+  return json({ error: "Error interno del servidor" }, 500);
+}
+async function parseBody(request) {
+  try {
+    const raw = await request.text();
+    if (raw.length > 1e6) throw new HttpError(413, "Petici\xF3n demasiado grande");
+    const b = JSON.parse(raw);
+    return b && typeof b === "object" && !Array.isArray(b) ? b : {};
+  } catch (e) {
+    if (e instanceof HttpError) throw e;
+    return {};
+  }
 }
 
 // src/api/auth/reset-password.js
@@ -5437,18 +5519,31 @@ async function onRequest({ request, env }) {
   if (request.method === "OPTIONS") return cors204();
   if (request.method !== "POST") return json({ error: "M\xE9todo no permitido" }, 405);
   try {
-    const { email, nueva_password, admin_secret } = await request.json().catch(() => ({}));
-    const secret = env.ADMIN_SECRET || "reset-secreto-123";
-    if (admin_secret !== secret) return json({ error: "No autorizado" }, 401);
-    if (!email || !nueva_password) return json({ error: "email y nueva_password requeridos" }, 400);
-    if (nueva_password.length < 6) return json({ error: "M\xEDnimo 6 caracteres" }, 400);
+    const secret = env.ADMIN_SECRET;
+    if (!secret || secret.length < 16) {
+      console.error("[reset-password] ADMIN_SECRET no configurada (\u226516 caracteres): endpoint deshabilitado");
+      return json({ error: "Funci\xF3n no disponible" }, 503);
+    }
     const sql = getDb(env);
-    const hash = await hashPassword(nueva_password);
-    const r = await sql`UPDATE usuarios SET password_hash=${hash} WHERE email=${email.toLowerCase()} RETURNING id, nombre, email`;
+    await ensureSchema(sql);
+    const ipKey = `reset:ip:${clientIp(request)}`;
+    if (await isRateLimited(sql, ipKey, 5, 15)) return json({ error: "Demasiados intentos" }, 429);
+    const body = await parseBody(request);
+    if (!safeEqual(body.admin_secret, secret)) {
+      await recordAttempt(sql, ipKey);
+      return json({ error: "No autorizado" }, 401);
+    }
+    const email = text(body.email, 150, "Email").toLowerCase();
+    const nueva = typeof body.nueva_password === "string" ? body.nueva_password : "";
+    if (!email || !nueva) return json({ error: "email y nueva_password requeridos" }, 400);
+    if (nueva.length < 8 || nueva.length > 200) return json({ error: "La contrase\xF1a debe tener entre 8 y 200 caracteres" }, 400);
+    const hash = await hashPassword(nueva);
+    const r = await sql`UPDATE usuarios SET password_hash=${hash}, token_version=COALESCE(token_version,0)+1
+                        WHERE email=${email} RETURNING id, nombre, email`;
     if (!r.length) return json({ error: "Usuario no encontrado" }, 404);
     return json({ ok: true, usuario: r[0] });
   } catch (err) {
-    return json({ error: `Error: ${err.message}` }, 500);
+    return fail("reset-password", err);
   }
 }
 export {
