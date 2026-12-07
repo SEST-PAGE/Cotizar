@@ -1358,8 +1358,7 @@ async function exportarPDFNc() {
     doc.text(`${modelo.fechaFmt} · Válida ${modelo.validez} días`, pageWidth - margin, y + 24, { align: 'right' });
     
     doc.setDrawColor(200, 160, 0);
-    doc.setLineWidth(0.5);
-    doc.line(margin, y + 34, pageWidth - margin, y + 34);
+    doc.setLineWidth(0.5);    
     
     y += 44;
     doc.setFontSize(10);
@@ -1723,8 +1722,7 @@ async function exportarPDF() {
     doc.text(`${modelo.fechaFmt} · Válida ${modelo.validez} días`, pageWidth - margin, y + 24, { align: 'right' });
     
     doc.setDrawColor(200, 160, 0);
-    doc.setLineWidth(0.5);
-    doc.line(margin, y + 34, pageWidth - margin, y + 34);
+    doc.setLineWidth(0.5);    
     
     y += 44;
     doc.setFontSize(10);
