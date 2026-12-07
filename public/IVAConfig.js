@@ -1430,7 +1430,10 @@ async function exportarPDFNc() {
     
     doc.setDrawColor(200, 160, 0);
     doc.setLineWidth(0.5);
-    doc.line(margin, y + 34, pageWidth - margin, y + 34);
+    //doc.line(margin, y + 34, pageWidth - margin, y + 34);
+    doc.setDrawColor(200, 160, 0);
+    doc.setLineWidth(0.3);
+    doc.line(margin, firmaY - 5, pageWidth - margin, firmaY - 5);
     
     y += 44;
     doc.setFontSize(10);
@@ -1782,7 +1785,10 @@ async function exportarPDF() {
     
     doc.setDrawColor(200, 160, 0);
     doc.setLineWidth(0.5);
-    doc.line(margin, y + 34, pageWidth - margin, y + 34);
+    // doc.line(margin, y + 34, pageWidth - margin, y + 34);
+    doc.setDrawColor(200, 160, 0);
+    doc.setLineWidth(0.3);
+    doc.line(margin, firmaY - 5, pageWidth - margin, firmaY - 5);
     
     y += 44;
     doc.setFontSize(10);
@@ -1998,9 +2004,9 @@ async function exportarPDF() {
     firmaY = compactY + 10;
   }
   
-  doc.setDrawColor(200, 160, 0);
-  doc.setLineWidth(0.3);
-  doc.line(margin, firmaY - 5, pageWidth - margin, firmaY - 5);
+  //doc.setDrawColor(200, 160, 0);
+ // doc.setLineWidth(0.3);
+ // doc.line(margin, firmaY - 5, pageWidth - margin, firmaY - 5);
   
   doc.setFontSize(9);
   doc.setFont('helvetica', 'bold');
