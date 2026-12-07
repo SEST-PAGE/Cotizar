@@ -909,6 +909,7 @@ function construirModeloPdfNuevaCot(){
     numero:num,fechaFmt,validez,
     elaborador:(()=>{const n=usuario?.nombre||'';const a=usuario?.apellido||'';return a?`${n} ${a}`:n;})(),
     ingenieroRuc: usuario?.cedula || '',
+    empresa: datosEmpresaPdf(),
     cliente:{
       nombre:sGet('nc-cliente').trim()||'Sin cliente',
       empresa:'',
@@ -939,6 +940,7 @@ function construirModeloPdfGuardada(c){
     validez:parseInt(c.validez_dias,10)||30,
     elaborador:(()=>{const n=usuario?.nombre||'';const a=usuario?.apellido||'';return a?`${n} ${a}`:(n||c.usuario_nombre||'');})(),
     ingenieroRuc: usuario?.cedula || '',
+    empresa: datosEmpresaPdf(),
     cliente:{
       nombre:c.cliente_nombre||'Sin cliente',
       empresa:(c.cliente_empresa||'').trim(),
@@ -1063,9 +1065,12 @@ function htmlDocumentoCotizacionPdfProfesional(m){
   </div>
   <div class="pdf-prof-two">
     <div>
-      <div class="pdf-prof-lbl">Elaborado por</div>
-      <div class="pdf-prof-cli-name">SEST</div>
-      <div class="pdf-prof-cli-line">Servicios El\u00e9ctricos y Seguridad Tapia</div>
+      <div class="pdf-prof-lbl">Empresa</div>
+      <div class="pdf-prof-cli-name">${escPdf((m.empresa&&m.empresa.nombre)||'SEST')}</div>
+      ${m.empresa&&m.empresa.ruc?`<div class="pdf-prof-cli-line">RUC: ${escPdf(m.empresa.ruc)}</div>`:''}
+      ${m.empresa&&m.empresa.dir?`<div class="pdf-prof-cli-line">Direcci\u00f3n: ${escPdf(m.empresa.dir)}</div>`:''}
+      ${m.empresa&&m.empresa.tel?`<div class="pdf-prof-cli-line">Tel\u00e9fono: ${escPdf(m.empresa.tel)}</div>`:''}
+      ${m.empresa&&m.empresa.email?`<div class="pdf-prof-cli-line">Correo: ${escPdf(m.empresa.email)}</div>`:''}
     </div>
     <div>
       <div class="pdf-prof-lbl">Cliente</div>
@@ -1275,6 +1280,73 @@ async function htmlAPdfDesdeNodoFuente(sourceEl,filename){
 
 //==============================================================================================================================
 // Función auxiliar para formatear moneda
+/** Datos de la empresa que emite la cotización (tomados del perfil del usuario). */
+function datosEmpresaPdf(){
+  const n=(usuario?.nombre||'').trim();
+  const a=(usuario?.apellido||'').trim();
+  return{
+    nombre:(a?`${n} ${a}`:n).trim(),
+    ruc:(usuario?.ruc||'').trim(),
+    dir:(usuario?.direccion||'').trim(),
+    tel:(usuario?.telefono||'').trim(),
+    email:(usuario?.email||'').trim()
+  };
+}
+
+/**
+ * Dibuja en el PDF dos columnas lado a lado: CLIENTE (izquierda) y EMPRESA (derecha).
+ * Devuelve la coordenada Y de la última línea escrita.
+ */
+function dibujarClienteEmpresaPdf(doc, modelo, margin, contentWidth, y){
+  const gap = 8;
+  const colW = (contentWidth - gap) / 2;
+  const xCli = margin;
+  const xEmp = margin + colW + gap;
+  const emp = modelo.empresa || {};
+  const cli = modelo.cliente || {};
+
+  const columna = (x, titulo, nombre, filas) => {
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(0, 0, 0);
+    doc.text(titulo, x, y);
+    doc.setFontSize(9);
+    doc.setTextColor(60, 60, 60);
+    let yy = y + 6;
+    doc.setFont('helvetica', 'bold');
+    const nl = doc.splitTextToSize(nombre, colW);
+    doc.text(nl, x, yy);
+    yy += (nl.length - 1) * 4.5;
+    doc.setFont('helvetica', 'normal');
+    for (const [etq, val] of filas) {
+      if (!val) continue;
+      const lineas = doc.splitTextToSize(etq ? `${etq}: ${val}` : val, colW);
+      yy += 5;
+      doc.text(lineas, x, yy);
+      yy += (lineas.length - 1) * 4.5;
+    }
+    return yy;
+  };
+
+  const yCli = columna(xCli, 'CLIENTE', cli.nombre || 'Sin cliente', [
+    ['RUC/C.I.', cli.ruc], ['Tel', cli.tel], ['Correo', cli.email], ['Dirección', cli.dir]
+  ]);
+  const yEmp = columna(xEmp, 'EMPRESA', emp.nombre || 'SEST', [
+    ['RUC', emp.ruc], ['Dirección', emp.dir], ['Teléfono', emp.tel], ['Correo', emp.email]
+  ]);
+
+  // Línea vertical sutil entre las dos columnas
+  const yFin = Math.max(yCli, yEmp);
+  doc.setDrawColor(220, 220, 220);
+  doc.setLineWidth(0.2);
+  doc.line(margin + colW + gap / 2, y - 4, margin + colW + gap / 2, yFin + 1);
+
+  doc.setFontSize(10);
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(60, 60, 60);
+  return yFin;
+}
+
 function formatMoney(valor) {
   return '$' + valor.toFixed(2);
 }
@@ -1358,25 +1430,14 @@ async function exportarPDFNc() {
     doc.text(`${modelo.fechaFmt} · Válida ${modelo.validez} días`, pageWidth - margin, y + 24, { align: 'right' });
     
     doc.setDrawColor(200, 160, 0);
-    doc.setLineWidth(0.5);
+    doc.setLineWidth(0.3);
     doc.line(margin, y + 34, pageWidth - margin, y + 34);
     
     y += 44;
     doc.setFontSize(10);
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(0, 0, 0);
-    doc.text('CLIENTE', margin, y);
-    doc.setFont('helvetica', 'normal');
-    doc.setTextColor(60, 60, 60);
-    doc.text(modelo.cliente.nombre || 'Sin cliente', margin, y + 6);
-    let yLine = y + 12;
-    if (modelo.cliente.ruc) doc.text(`RUC/C.I.: ${modelo.cliente.ruc}`, margin, yLine);
-    yLine += 5;
-    if (modelo.cliente.tel) doc.text(`Tel: ${modelo.cliente.tel}`, margin, yLine);
-    yLine += 5;
-    if (modelo.cliente.email) doc.text(modelo.cliente.email, margin, yLine);
-    yLine += 5;
-    if (modelo.cliente.dir) doc.text(modelo.cliente.dir, margin, yLine);
+    let yLine = dibujarClienteEmpresaPdf(doc, modelo, margin, contentWidth, y);
     
     yLine += 8;
     if (modelo.descripcionTrabajo) {
@@ -1563,7 +1624,7 @@ async function exportarPDFNc() {
   
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(11);
-  doc.setTextColor(200, 160, 0);
+  doc.setTextColor(0, 0, 0);
   doc.text('TOTAL:', cardX + 5, y + 2);
   doc.text(formatMoney(total), cardX + cardWidth - 5, y + 2, { align: 'right' });
   
@@ -1723,25 +1784,14 @@ async function exportarPDF() {
     doc.text(`${modelo.fechaFmt} · Válida ${modelo.validez} días`, pageWidth - margin, y + 24, { align: 'right' });
     
     doc.setDrawColor(200, 160, 0);
-    doc.setLineWidth(0.5);
+    doc.setLineWidth(0.3);
     doc.line(margin, y + 34, pageWidth - margin, y + 34);
     
     y += 44;
     doc.setFontSize(10);
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(0, 0, 0);
-    doc.text('CLIENTE', margin, y);
-    doc.setFont('helvetica', 'normal');
-    doc.setTextColor(60, 60, 60);
-    doc.text(modelo.cliente.nombre || 'Sin cliente', margin, y + 6);
-    let yLine = y + 12;
-    if (modelo.cliente.ruc) doc.text(`RUC/C.I.: ${modelo.cliente.ruc}`, margin, yLine);
-    yLine += 5;
-    if (modelo.cliente.tel) doc.text(`Tel: ${modelo.cliente.tel}`, margin, yLine);
-    yLine += 5;
-    if (modelo.cliente.email) doc.text(modelo.cliente.email, margin, yLine);
-    yLine += 5;
-    if (modelo.cliente.dir) doc.text(modelo.cliente.dir, margin, yLine);
+    let yLine = dibujarClienteEmpresaPdf(doc, modelo, margin, contentWidth, y);
     
     yLine += 8;
     if (modelo.descripcionTrabajo) {
@@ -1921,7 +1971,7 @@ async function exportarPDF() {
   
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(11);
-  doc.setTextColor(200, 160, 0);
+  doc.setTextColor(0, 0, 0);
   doc.text('TOTAL:', cardX + 5, y + 2);
   doc.text(formatMoney(total), cardX + cardWidth - 5, y + 2, { align: 'right' });
   
@@ -2110,6 +2160,9 @@ function abrirEditarPerfil(){
   if(s('perfil-apellido'))s('perfil-apellido').value=usuario?.apellido||'';
   if(s('perfil-cedula'))s('perfil-cedula').value=usuario?.cedula||'';
   if(s('perfil-email'))s('perfil-email').value=usuario?.email||'';
+  if(s('perfil-ruc'))s('perfil-ruc').value=usuario?.ruc||'';
+  if(s('perfil-direccion'))s('perfil-direccion').value=usuario?.direccion||'';
+  if(s('perfil-telefono'))s('perfil-telefono').value=usuario?.telefono||'';
   const errEl=document.getElementById('perfil-err');
   if(errEl){errEl.textContent='';errEl.classList.remove('show');}
   openModal('m-perfil');
@@ -2121,6 +2174,9 @@ async function guardarPerfil(){
   const apellido=(document.getElementById('perfil-apellido')?.value||'').trim();
   const cedula=(document.getElementById('perfil-cedula')?.value||'').trim();
   const emailInput=(document.getElementById('perfil-email')?.value||'').trim();
+  const ruc=(document.getElementById('perfil-ruc')?.value||'').trim();
+  const direccion=(document.getElementById('perfil-direccion')?.value||'').trim();
+  const telefono=(document.getElementById('perfil-telefono')?.value||'').trim();
   const email=emailInput||usuario?.email||'';
   const errEl=document.getElementById('perfil-err');
   if(!nombre){
@@ -2135,7 +2191,7 @@ async function guardarPerfil(){
   const btn=document.getElementById('btn-save-perfil');
   if(btn){btn.disabled=true;btn.innerHTML='<i data-lucide="loader-2" style="width:14px;height:14px"></i> Guardando…';refreshIcons();}
 
-  const body={nombre,apellido:apellido||'',cedula:cedula||'',email};
+  const body={nombre,apellido:apellido||'',cedula:cedula||'',email,ruc,direccion,telefono};
   const r=await api(`users?id=${usuario.id}`,{method:'PUT',body:JSON.stringify(body)});
 
   if(btn){btn.disabled=false;btn.innerHTML='<i data-lucide="save" style="width:14px;height:14px"></i> Guardar';refreshIcons();}
