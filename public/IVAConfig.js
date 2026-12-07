@@ -1285,7 +1285,7 @@ function datosEmpresaPdf(){
   const n=(usuario?.nombre||'').trim();
   const a=(usuario?.apellido||'').trim();
   return{
-    nombre:(a?`${n} ${a}`:n).trim(),
+    nombre:'SEST',
     ruc:(usuario?.ruc||'').trim(),
     dir:(usuario?.direccion||'').trim(),
     tel:(usuario?.telefono||'').trim(),
@@ -1415,7 +1415,8 @@ async function exportarPDFNc() {
     doc.setFont('helvetica', 'normal');
     doc.setTextColor(80, 80, 80);
     doc.text('Servicios Eléctricos y Seguridad Tapia', margin + (logoImg ? 30 : 0), y + 14);
-   
+    doc.text(`Elaborado por: ${modelo.elaborador || usuario?.nombre || ''}`, margin + (logoImg ? 30 : 0), y + 26);
+    
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(12);
     doc.setTextColor(0, 0, 0);
@@ -1767,7 +1768,8 @@ async function exportarPDF() {
     doc.setFont('helvetica', 'normal');
     doc.setTextColor(80, 80, 80);
     doc.text('Servicios Eléctricos y Seguridad Tapia', margin + (logoImg ? 30 : 0), y + 14);
-   
+    doc.text(`Elaborado por: ${modelo.elaborador || usuario?.nombre || ''}`, margin + (logoImg ? 30 : 0), y + 26);
+    
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(12);
     doc.setTextColor(0, 0, 0);
@@ -2010,29 +2012,29 @@ async function exportarPDF() {
   const firmaClienteWidth = (pageWidth - margin * 3) / 2;
   const firmaIngenieroX = pageWidth - margin - firmaClienteWidth;
   
-  doc.setDrawColor(180, 180, 180);
+  doc.setDrawColor(0, 0, 0);
   doc.setLineWidth(0.2);
   
   doc.line(firmaClienteX + 10, firmaY + 15, firmaClienteX + firmaClienteWidth - 10, firmaY + 15);
   doc.setFontSize(8);
   doc.setFont('helvetica', 'normal');
-  doc.setTextColor(100, 100, 100);
+  doc.setTextColor(0, 0, 0);
   doc.text('Firma del Cliente', firmaClienteX + firmaClienteWidth / 2, firmaY + 20, { align: 'center' });
   doc.text('Nombre completo:', firmaClienteX + 10, firmaY + 28);
   doc.text('Cédula / RUC:', firmaClienteX + 10, firmaY + 35);
   
-  doc.setDrawColor(200, 200, 200);
+  doc.setDrawColor(0, 0, 0);
 
   const nombreCliente = modelo.cliente.nombre || '';
   doc.setFont('helvetica', 'normal');
-  doc.setTextColor(80, 80, 80);
+  doc.setTextColor(0, 0, 0);
   doc.text(nombreCliente, firmaClienteX + 58, firmaY + 28);
   doc.text(modelo.cliente.ruc || '', firmaClienteX + 58, firmaY + 35);
   
   doc.line(firmaIngenieroX + 10, firmaY + 15, firmaIngenieroX + firmaClienteWidth - 10, firmaY + 15);
   doc.setFontSize(8);
   doc.setFont('helvetica', 'normal');
-  doc.setTextColor(100, 100, 100);
+  doc.setTextColor(0, 0, 0);
   doc.text('Firma del Ingeniero', firmaIngenieroX + firmaClienteWidth / 2, firmaY + 20, { align: 'center' });
   doc.text('Nombre completo:', firmaIngenieroX + 10, firmaY + 28);
   doc.text('Cédula / RUC:', firmaIngenieroX + 10, firmaY + 35);
