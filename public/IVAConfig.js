@@ -1415,9 +1415,7 @@ async function exportarPDFNc() {
     doc.setFont('helvetica', 'normal');
     doc.setTextColor(80, 80, 80);
     doc.text('Servicios Eléctricos y Seguridad Tapia', margin + (logoImg ? 30 : 0), y + 14);
-    doc.text('Cotización formal para su proyecto. Valide plazos y especificaciones técnicas.', margin + (logoImg ? 30 : 0), y + 20);
-    doc.text(`Documento elaborado por: ${modelo.elaborador || usuario?.nombre || ''}`, margin + (logoImg ? 30 : 0), y + 26);
-    
+   
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(12);
     doc.setTextColor(0, 0, 0);
@@ -1619,7 +1617,7 @@ async function exportarPDFNc() {
   doc.text(formatMoney(iva), cardX + cardWidth - 5, y, { align: 'right' });
   y += 6;
   
-  doc.setDrawColor(200, 160, 0);
+  doc.setDrawColor(0, 0, 0);
   doc.line(cardX + 5, y - 2, cardX + cardWidth - 5, y - 2);
   
   doc.setFont('helvetica', 'bold');
@@ -1769,9 +1767,7 @@ async function exportarPDF() {
     doc.setFont('helvetica', 'normal');
     doc.setTextColor(80, 80, 80);
     doc.text('Servicios Eléctricos y Seguridad Tapia', margin + (logoImg ? 30 : 0), y + 14);
-    doc.text('Cotización formal para su proyecto. Valide plazos y especificaciones técnicas.', margin + (logoImg ? 30 : 0), y + 20);
-    doc.text(`Documento elaborado por: ${modelo.elaborador || usuario?.nombre || ''}`, margin + (logoImg ? 30 : 0), y + 26);
-    
+   
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(12);
     doc.setTextColor(0, 0, 0);
@@ -1966,7 +1962,7 @@ async function exportarPDF() {
   doc.text(formatMoney(iva), cardX + cardWidth - 5, y, { align: 'right' });
   y += 6;
   
-  doc.setDrawColor(200, 160, 0);
+  doc.setDrawColor(0, 0, 0);
   doc.line(cardX + 5, y - 2, cardX + cardWidth - 5, y - 2);
   
   doc.setFont('helvetica', 'bold');
