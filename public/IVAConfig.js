@@ -1100,7 +1100,7 @@ function htmlDocumentoCotizacionPdfProfesional(m){
     <div class="pdf-prof-total-row"><span>TOTAL</span><span>$${Number(m.total).toFixed(2)}</span></div>
   </div>
   ${bloqueForma}${bloqueNotas}
-  <div class="pdf-prof-footer">SEST \u00b7 Servicios El\u00e9ctricos y Seguridad Tapia \u00b7 Documento generado el ${escPdf(new Date().toLocaleDateString('es-EC'))}</div>
+  <div class="pdf-prof-footer">SEST \u00b7 Servicios El\u00e9ctricos y Seguridad Tapia</div>
 </div>`;
 }
 
@@ -1615,9 +1615,8 @@ async function exportarPDFNc() {
   doc.text('Cédula / RUC:', firmaClienteX + 10, firmaY + 35);
   
   doc.setDrawColor(200, 200, 200);
-  doc.line(firmaClienteX + 55, firmaY + 26, firmaClienteX + firmaClienteWidth - 10, firmaY + 26);
-  doc.line(firmaClienteX + 55, firmaY + 33, firmaClienteX + firmaClienteWidth - 10, firmaY + 33);
-  
+
+
   // Pre-llenar nombre y cédula del cliente
   const nombreCliente = modelo.cliente.nombre || '';
   doc.setFont('helvetica', 'normal');
@@ -1639,9 +1638,6 @@ async function exportarPDFNc() {
   const rucIngeniero = modelo.ingenieroRuc || '';
   doc.text(nombreIngeniero, firmaIngenieroX + 58, firmaY + 28);
   doc.text(rucIngeniero, firmaIngenieroX + 58, firmaY + 35);
-  
-  doc.line(firmaIngenieroX + 58, firmaY + 26, firmaIngenieroX + firmaClienteWidth - 10, firmaY + 26);
-  doc.line(firmaIngenieroX + 58, firmaY + 33, firmaIngenieroX + firmaClienteWidth - 10, firmaY + 33);
   
   _actualizarLoadingPdf('Finalizando documento...', 90);
   await new Promise(r => setTimeout(r, 200));
@@ -1980,9 +1976,7 @@ async function exportarPDF() {
   doc.text('Cédula / RUC:', firmaClienteX + 10, firmaY + 35);
   
   doc.setDrawColor(200, 200, 200);
-  doc.line(firmaClienteX + 55, firmaY + 26, firmaClienteX + firmaClienteWidth - 10, firmaY + 26);
-  doc.line(firmaClienteX + 55, firmaY + 33, firmaClienteX + firmaClienteWidth - 10, firmaY + 33);
-  
+
   const nombreCliente = modelo.cliente.nombre || '';
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(80, 80, 80);
@@ -2001,10 +1995,7 @@ async function exportarPDF() {
   const rucIngeniero = modelo.ingenieroRuc || '';
   doc.text(nombreIngeniero, firmaIngenieroX + 58, firmaY + 28);
   doc.text(rucIngeniero, firmaIngenieroX + 58, firmaY + 35);
-  
-  doc.line(firmaIngenieroX + 58, firmaY + 26, firmaIngenieroX + firmaClienteWidth - 10, firmaY + 26);
-  doc.line(firmaIngenieroX + 58, firmaY + 33, firmaIngenieroX + firmaClienteWidth - 10, firmaY + 33);
-  
+
   _actualizarLoadingPdf('Finalizando documento...', 90);
   await new Promise(r => setTimeout(r, 200));
   
@@ -2015,7 +2006,7 @@ async function exportarPDF() {
     doc.setFont('helvetica', 'italic');
     doc.setTextColor(120, 120, 120);
     doc.text(
-      `SEST · Servicios Eléctricos y Seguridad Tapia · Documento generado el ${new Date().toLocaleDateString('es-EC')}`,
+      `SEST · Servicios Eléctricos y Seguridad Tapia`,
       pageWidth / 2,
       doc.internal.pageSize.getHeight() - 8,
       { align: 'center' }
@@ -5432,7 +5423,7 @@ async function exportarPDFCable(){
 
   y+=4;doc.setDrawColor(220,220,220);doc.setLineWidth(0.3);doc.line(mg,y,PW-mg,y);y+=5;
   doc.setFontSize(8);doc.setFont('helvetica','normal');doc.setTextColor(160,160,160);
-  doc.text('Documento generado por SEST · Calibrador de Conductores AWG · '+fecha,PW/2,y,{align:'center'});
+
   doc.text('Cálculo conforme a NEC y NTE INEN aplicables en Ecuador',PW/2,y+4.5,{align:'center'});
 
   _actualizarLoadingPdf('Descargando…',90);
@@ -5885,7 +5876,7 @@ async function _exportarPDFProteccion(snap, nombre, cliente, notas){
 
   y+=4;doc.setDrawColor(220,220,220);doc.setLineWidth(0.3);doc.line(mg,y,PW-mg,y);y+=5;
   doc.setFontSize(8);doc.setFont('helvetica','normal');doc.setTextColor(160,160,160);
-  doc.text('Documento generado por SEST · Dimensionamiento de Protecciones · '+fecha,PW/2,y,{align:'center'});
+
   doc.text('Cálculo conforme a NEC y NTE INEN aplicables en Ecuador',PW/2,y+4.5,{align:'center'});
 
   _actualizarLoadingPdf('Descargando…',90);
@@ -6148,7 +6139,7 @@ async function _exportarPDFTuberia(snap, nombre, cliente, notas){
 
   y+=4;doc.setDrawColor(220,220,220);doc.setLineWidth(0.3);doc.line(mg,y,PW-mg,y);y+=5;
   doc.setFontSize(8);doc.setFont('helvetica','normal');doc.setTextColor(160,160,160);
-  doc.text('Documento generado por SEST · Cálculo de Tuberías / Conduit · '+fecha,PW/2,y,{align:'center'});
+
   doc.text('Cálculo conforme a NEC y NTE INEN aplicables en Ecuador',PW/2,y+4.5,{align:'center'});
 
   _actualizarLoadingPdf('Descargando…',90);
