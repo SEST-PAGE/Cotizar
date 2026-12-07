@@ -2912,7 +2912,7 @@
   </div>
   <!-- MODAL EDITAR PERFIL -->
   <div class="modal-bg" id="m-perfil">
-    <div class="modal" style="max-width: 400px">
+    <div class="modal" style="max-width: 400px; max-height: 92vh; overflow-y: auto">
       <div class="modal-hd">
         <div class="modal-title">Mi Perfil</div>
         <button type="button" class="modal-x" onclick="closeModal('m-perfil')" aria-label="Cerrar">
@@ -2930,13 +2930,26 @@
           </div>
         </div>
         <div class="fld" style="margin-top: 12px">
-          <label>Cédula / RUC</label>
+          <label>Cédula</label>
           <input id="perfil-cedula" placeholder="Número de identificación"
             style="font-family: &quot;DM Mono&quot;, monospace" />
         </div>
         <div class="fld" style="margin-top: 12px">
           <label>Correo electrónico</label>
           <input id="perfil-email" placeholder="correo@ejemplo.com" type="email" autocomplete="email" />
+        </div>
+        <div class="fld" style="margin-top: 12px">
+          <label>RUC</label>
+          <input id="perfil-ruc" placeholder="RUC de la empresa" maxlength="20"
+            style="font-family: &quot;DM Mono&quot;, monospace" />
+        </div>
+        <div class="fld" style="margin-top: 12px">
+          <label>Dirección</label>
+          <input id="perfil-direccion" placeholder="Dirección de la empresa" maxlength="250" autocomplete="street-address" />
+        </div>
+        <div class="fld" style="margin-top: 12px">
+          <label>Teléfono</label>
+          <input id="perfil-telefono" placeholder="Ej: 0999999999" type="tel" maxlength="30" autocomplete="tel" />
         </div>
         <div id="perfil-err" class="err-msg" style="margin-top: 10px"></div>
       </div>

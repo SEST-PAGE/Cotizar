@@ -6354,6 +6354,9 @@ function ensureSchema(sql) {
         sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS permisos VARCHAR(20) DEFAULT 'vendedor'`,
         sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS apellido VARCHAR(100) DEFAULT ''`,
         sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS cedula VARCHAR(20) DEFAULT ''`,
+        sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS ruc VARCHAR(20) DEFAULT ''`,
+        sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS direccion VARCHAR(250) DEFAULT ''`,
+        sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS telefono VARCHAR(30) DEFAULT ''`,
         sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS compartir_datos BOOLEAN DEFAULT false`,
         sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS compartir_cotizaciones BOOLEAN DEFAULT false`,
         sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS compartir_clientes BOOLEAN DEFAULT false`,
@@ -6493,7 +6496,7 @@ async function onRequest({ request, env }) {
       return json({ error: "Demasiados intentos fallidos. Intenta de nuevo en 15 minutos." }, 429);
     }
     const users = await sql`
-      SELECT id, nombre, COALESCE(apellido,'') AS apellido, COALESCE(cedula,'') AS cedula,
+      SELECT id, nombre, COALESCE(apellido,'') AS apellido, COALESCE(cedula,'') AS cedula, COALESCE(ruc,'') AS ruc, COALESCE(direccion,'') AS direccion, COALESCE(telefono,'') AS telefono,
              email, password_hash, rol, COALESCE(permisos,'vendedor') AS permisos,
              COALESCE(token_version,0) AS tv
       FROM usuarios WHERE email=${email} AND activo=true`;
@@ -6516,6 +6519,9 @@ async function onRequest({ request, env }) {
       nombre: user.nombre,
       apellido: user.apellido,
       cedula: user.cedula,
+      ruc: user.ruc,
+      direccion: user.direccion,
+      telefono: user.telefono,
       email: user.email,
       rol: user.rol,
       permisos: user.permisos

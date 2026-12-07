@@ -6354,6 +6354,9 @@ function ensureSchema(sql) {
         sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS permisos VARCHAR(20) DEFAULT 'vendedor'`,
         sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS apellido VARCHAR(100) DEFAULT ''`,
         sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS cedula VARCHAR(20) DEFAULT ''`,
+        sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS ruc VARCHAR(20) DEFAULT ''`,
+        sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS direccion VARCHAR(250) DEFAULT ''`,
+        sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS telefono VARCHAR(30) DEFAULT ''`,
         sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS compartir_datos BOOLEAN DEFAULT false`,
         sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS compartir_cotizaciones BOOLEAN DEFAULT false`,
         sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS compartir_clientes BOOLEAN DEFAULT false`,
@@ -6505,7 +6508,7 @@ async function onRequest({ request, env }) {
     if (!rows.length) return json({ error: "No se pudo completar el registro con esos datos" }, 400);
     const u = rows[0];
     const token = await signToken({ id: u.id, email: u.email, nombre: u.nombre, rol: u.rol, permisos: u.permisos, tv: u.tv }, env);
-    return json({ token, usuario: { id: u.id, nombre: u.nombre, apellido: "", cedula: "", email: u.email, rol: u.rol, permisos: u.permisos } }, 201);
+    return json({ token, usuario: { id: u.id, nombre: u.nombre, apellido: "", cedula: "", ruc: "", direccion: "", telefono: "", email: u.email, rol: u.rol, permisos: u.permisos } }, 201);
   } catch (err) {
     return fail("register", err);
   }

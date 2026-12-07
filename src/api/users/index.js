@@ -15,7 +15,7 @@ export async function onRequest({ request, env }) {
     if (request.method === 'GET') {
       if (todos === '1') {
         const rows = await sql`
-          SELECT id, nombre, COALESCE(apellido,'') AS apellido, COALESCE(cedula,'') AS cedula, email, rol,
+          SELECT id, nombre, COALESCE(apellido,'') AS apellido, COALESCE(cedula,'') AS cedula, COALESCE(ruc,'') AS ruc, COALESCE(direccion,'') AS direccion, COALESCE(telefono,'') AS telefono, email, rol,
                  COALESCE(permisos,'vendedor') AS permisos,
                  COALESCE(compartir_datos,false) AS compartir_datos,
                  COALESCE(compartir_cotizaciones,false) AS compartir_cotizaciones,
@@ -31,7 +31,7 @@ export async function onRequest({ request, env }) {
       }
       if (!isPrincipalAdmin) return json({ error: 'Solo el administrador puede gestionar usuarios' }, 403);
       const rows = await sql`
-        SELECT id, nombre, COALESCE(apellido,'') AS apellido, COALESCE(cedula,'') AS cedula, email, rol,
+        SELECT id, nombre, COALESCE(apellido,'') AS apellido, COALESCE(cedula,'') AS cedula, COALESCE(ruc,'') AS ruc, COALESCE(direccion,'') AS direccion, COALESCE(telefono,'') AS telefono, email, rol,
                COALESCE(permisos,'vendedor') AS permisos,
                COALESCE(compartir_datos,false) AS compartir_datos,
                COALESCE(compartir_cotizaciones,false) AS compartir_cotizaciones,
@@ -46,14 +46,17 @@ export async function onRequest({ request, env }) {
       const targetId = toInt(id);
       if (!targetId) return json({ error: 'ID requerido' }, 400);
       const body = await parseBody(request);
-      const { nombre, apellido, cedula, email, rol, permisos, compartir_datos, compartir_cotizaciones, compartir_clientes, compartir_con } = body;
+      const { nombre, apellido, cedula, ruc, direccion, telefono, email, rol, permisos, compartir_datos, compartir_cotizaciones, compartir_clientes, compartir_con } = body;
 
       // ── Perfil propio ──
-      if (targetId === user.id && (nombre !== undefined || apellido !== undefined || cedula !== undefined || email !== undefined)) {
+      if (targetId === user.id && (nombre !== undefined || apellido !== undefined || cedula !== undefined || ruc !== undefined || direccion !== undefined || telefono !== undefined || email !== undefined)) {
         const n = nombre !== undefined ? text(nombre, 100, 'Nombre') : null;
         if (nombre !== undefined && !n) return json({ error: 'El nombre no puede estar vacío' }, 400);
         const a = apellido !== undefined ? text(apellido, 100, 'Apellido') : null;
         const c = cedula !== undefined ? text(cedula, 20, 'Cédula') : null;
+        const rc = ruc !== undefined ? text(ruc, 20, 'RUC') : null;
+        const di = direccion !== undefined ? text(direccion, 250, 'Dirección') : null;
+        const te = telefono !== undefined ? text(telefono, 30, 'Teléfono') : null;
         let e = null;
         if (email !== undefined) {
           e = text(email, 150, 'Email').toLowerCase();
@@ -64,9 +67,12 @@ export async function onRequest({ request, env }) {
             nombre   = COALESCE(${n}, nombre),
             apellido = COALESCE(${a}, COALESCE(apellido,'')),
             cedula   = COALESCE(${c}, COALESCE(cedula,'')),
+            ruc      = COALESCE(${rc}, COALESCE(ruc,'')),
+            direccion = COALESCE(${di}, COALESCE(direccion,'')),
+            telefono = COALESCE(${te}, COALESCE(telefono,'')),
             email    = COALESCE(${e}, email)
           WHERE id = ${targetId}
-          RETURNING id, nombre, COALESCE(apellido,'') AS apellido, COALESCE(cedula,'') AS cedula, email, rol,
+          RETURNING id, nombre, COALESCE(apellido,'') AS apellido, COALESCE(cedula,'') AS cedula, COALESCE(ruc,'') AS ruc, COALESCE(direccion,'') AS direccion, COALESCE(telefono,'') AS telefono, email, rol,
                     COALESCE(permisos,'vendedor') AS permisos,
                     COALESCE(compartir_datos,false) AS compartir_datos,
                     COALESCE(compartir_cotizaciones,false) AS compartir_cotizaciones,

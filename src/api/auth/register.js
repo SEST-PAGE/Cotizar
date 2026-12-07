@@ -43,7 +43,7 @@ export async function onRequest({ request, env }) {
 
     const u = rows[0];
     const token = await signToken({ id: u.id, email: u.email, nombre: u.nombre, rol: u.rol, permisos: u.permisos, tv: u.tv }, env);
-    return json({ token, usuario: { id: u.id, nombre: u.nombre, apellido: '', cedula: '', email: u.email, rol: u.rol, permisos: u.permisos } }, 201);
+    return json({ token, usuario: { id: u.id, nombre: u.nombre, apellido: '', cedula: '', ruc: '', direccion: '', telefono: '', email: u.email, rol: u.rol, permisos: u.permisos } }, 201);
   } catch (err) {
     return fail('register', err);
   }

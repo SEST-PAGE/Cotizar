@@ -20,7 +20,7 @@ export async function onRequest({ request, env }) {
     }
 
     const users = await sql`
-      SELECT id, nombre, COALESCE(apellido,'') AS apellido, COALESCE(cedula,'') AS cedula,
+      SELECT id, nombre, COALESCE(apellido,'') AS apellido, COALESCE(cedula,'') AS cedula, COALESCE(ruc,'') AS ruc, COALESCE(direccion,'') AS direccion, COALESCE(telefono,'') AS telefono,
              email, password_hash, rol, COALESCE(permisos,'vendedor') AS permisos,
              COALESCE(token_version,0) AS tv
       FROM usuarios WHERE email=${email} AND activo=true`;
@@ -40,7 +40,7 @@ export async function onRequest({ request, env }) {
     const token = await signToken(
       { id: user.id, email: user.email, nombre: user.nombre, rol: user.rol, permisos: user.permisos, tv: user.tv }, env);
     return json({ token, usuario: { id: user.id, nombre: user.nombre, apellido: user.apellido,
-      cedula: user.cedula, email: user.email, rol: user.rol, permisos: user.permisos } });
+      cedula: user.cedula, ruc: user.ruc, direccion: user.direccion, telefono: user.telefono, email: user.email, rol: user.rol, permisos: user.permisos } });
   } catch (err) {
     return fail('login', err);
   }
