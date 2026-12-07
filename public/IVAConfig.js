@@ -555,7 +555,7 @@ function renderItems(){
   }
   cont.innerHTML=cotItems.map((it,i)=>`
     <div class="item-row">
-      <input class="item-inp" value="${esc(it.descripcion)}" placeholder="Descripción" onchange="cotItems[${i}].descripcion=this.value"/>
+      <input class="item-inp" value="${esc(it.descripcion)}" placeholder="Descripción " onchange="cotItems[${i}].descripcion=this.value"/>
       <input class="item-inp num-plain" type="number" value="${it.cantidad}" min="1" step="1" style="text-align:center" placeholder="Cant."
         onchange="cotItems[${i}].cantidad=Math.max(1,parseInt(this.value,10)||1);renderItems();calcTotals()"/>
       <select class="item-inp" onchange="cotItems[${i}].unidad=this.value">
@@ -1423,6 +1423,12 @@ async function exportarPDFNc() {
 
   // Generar tabla principal
   let firstHeaderY = await addFirstHeader(doc, modelo, logoImg);
+    // Título encima de la tabla
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11);
+  doc.setTextColor(30, 30, 60);
+  doc.text('DESGLOSE DE MATERIAL Y MANO DE OBRA', margin, firstHeaderY + 1);
+  firstHeaderY += 5;
   doc.autoTable({
     head: tableHeaders,
     body: tableData,
@@ -1648,7 +1654,7 @@ async function exportarPDFNc() {
     doc.setFont('helvetica', 'italic');
     doc.setTextColor(120, 120, 120);
     doc.text(
-      `SEST · Servicios Eléctricos y Seguridad Tapia · Documento generado el ${new Date().toLocaleDateString('es-EC')}`,
+      `SEST · Servicios Eléctricos y Seguridad Tapia`,
       pageWidth / 2,
       doc.internal.pageSize.getHeight() - 8,
       { align: 'center' }
@@ -1783,6 +1789,12 @@ async function exportarPDF() {
   _actualizarLoadingPdf('Diseñando tabla de materiales...', 60);
 
   let firstHeaderY = await addFirstHeader(doc, modelo, logoImg);
+    // Título encima de la tabla
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11);
+  doc.setTextColor(30, 30, 60);
+  doc.text('DESGLOSE DE MATERIAL Y MANO DE OBRA', margin, firstHeaderY + 1);
+  firstHeaderY += 5;
   doc.autoTable({
     head: tableHeaders,
     body: tableData,
