@@ -56,11 +56,17 @@ function ivaPctItem(it,c){
 }
 // — : cotización antigua con IVA mixto, de la que solo se guardó el promedio
 function textoIvaItem(p){return p<=0?'No':IVA_OPCIONES.includes(p)?p+'%':'—';}
-// Valor de la fila en el editor: con IVA, y debajo cuánto es de IVA (sin el descuento general)
+// IVA y valor con IVA de una fila (sin el descuento general): lo usan el editor, "Ver" y el PDF
+function filaConIva(base,pct){
+  const iva=round2(base*pct/100);
+  return{iva,total:round2(base+iva)};
+}
+function valorConIvaHTML({iva,total}){
+  return`$${total.toFixed(2)}<div style="font-size:9.5px;font-weight:500;color:var(--t3);margin-top:1px;white-space:nowrap">${iva>0?`IVA $${iva.toFixed(2)}`:'Sin IVA'}</div>`;
+}
 function totalFilaHTML(it){
   const base=round2(round2(it.cantidad)*round2(it.precio_unitario));
-  const iva=round2(base*normalizarIvaPct(it)/100);
-  return`<div class="item-total" title="Sin IVA: $${base.toFixed(2)}"><div>$${round2(base+iva).toFixed(2)}<div style="font-size:9.5px;font-weight:500;color:var(--t3);margin-top:1px;white-space:nowrap">${iva>0?`IVA $${iva.toFixed(2)}`:'Sin IVA'}</div></div></div>`;
+  return`<div class="item-total" title="Sin IVA: $${base.toFixed(2)}"><div>${valorConIvaHTML(filaConIva(base,normalizarIvaPct(it)))}</div></div>`;
 }
 function ivaValorDesdeLineas(todos,descPct){
   const d=Math.max(0,Math.min(100,parseFloat(descPct)||0))/100;
@@ -390,15 +396,15 @@ function cotDetailHTML(c){
       <div style="margin-top:8px"><span class="badge b-${esc(c.estado)}">${esc(c.estado)}</span></div>
     </div>
   </div>
-  <div style="overflow-x:auto;margin-bottom:16px"><table><thead><tr><th>#</th><th>Descripci\u00f3n</th><th>Cant.</th><th>Unidad</th><th>P. Unit.</th><th>IVA</th><th>Subtotal</th></tr></thead>
+  <div style="overflow-x:auto;margin-bottom:16px"><table><thead><tr><th>#</th><th>Descripci\u00f3n</th><th>Cant.</th><th>Unidad</th><th>P. Unit.</th><th>IVA</th><th>Con IVA</th></tr></thead>
   <tbody>${items.map((it,i)=>`<tr><td style="color:var(--t3);font-size:12px">${i+1}</td><td>${esc(it.descripcion||it.material_nombre||'\u2014')}</td>
     <td style="text-align:center;font-family:'DM Mono',monospace">${parseFloat(it.cantidad).toFixed(2)}</td>
     <td style="color:var(--t3)">${esc(it.unidad||it.material_unidad||'\u2014')}</td>
     <td style="font-family:'DM Mono',monospace">$${parseFloat(it.precio_unitario).toFixed(2)}</td>
     <td style="text-align:center;color:var(--t2)">${textoIvaItem(ivaPctItem(it,c))}</td>
-    <td style="font-family:'DM Mono',monospace;font-weight:700">$${parseFloat(it.subtotal).toFixed(2)}</td></tr>`).join('')}</tbody></table></div>
+    <td style="font-family:'DM Mono',monospace;font-weight:700">${valorConIvaHTML(filaConIva(parseFloat(it.subtotal)||0,ivaPctItem(it,c)))}</td></tr>`).join('')}</tbody></table></div>
   <div style="display:flex;justify-content:flex-end"><div style="min-width:240px">
-    <div style="display:flex;justify-content:space-between;padding:4px 0;color:var(--t2)"><span>Subtotal</span><span style="font-family:'DM Mono',monospace">$${parseFloat(c.subtotal||0).toFixed(2)}</span></div>
+    <div style="display:flex;justify-content:space-between;padding:4px 0;color:var(--t2)"><span>Subtotal sin IVA</span><span style="font-family:'DM Mono',monospace">$${parseFloat(c.subtotal||0).toFixed(2)}</span></div>
     ${parseFloat(c.descuento_valor||0)>0?`<div style="display:flex;justify-content:space-between;padding:4px 0;color:var(--ok)"><span>Descuento (${c.descuento_pct}%)</span><span>-$${parseFloat(c.descuento_valor).toFixed(2)}</span></div>`:''}
     <div style="display:flex;justify-content:space-between;padding:4px 0;color:var(--t2)"><span>${textoIvaGuardada(c)}</span><span style="font-family:'DM Mono',monospace">$${parseFloat(c.iva_valor||0).toFixed(2)}</span></div>
     <div style="display:flex;justify-content:space-between;padding:10px 0 4px;border-top:1px solid var(--bd);margin-top:6px;font-size:17px;font-weight:700;color:var(--acc)"><span>TOTAL</span><span style="font-family:'DM Mono',monospace">$${parseFloat(c.total||0).toFixed(2)}</span></div>
@@ -1515,9 +1521,9 @@ async function generarPdfCotizacion(cot) {
     it.unidad,
     formatMoney(it.pUnit),
     textoIvaItem(it.ivaPct),
-    formatMoney(it.sub)
+    formatMoney(filaConIva(it.sub, it.ivaPct).total)
   ]);
-  const tableHeaders = [['#', 'Descripción', 'Cant.', 'Unidad', 'P. unit.', 'IVA %', 'Subtotal']];
+  const tableHeaders = [['#', 'Descripción', 'Cant.', 'Unidad', 'P. unit.', 'IVA %', 'Con IVA']];
   const subtotal = modelo.subtotal;
   const descuento = modelo.descuentoValor;
   const iva = modelo.ivaValor;
