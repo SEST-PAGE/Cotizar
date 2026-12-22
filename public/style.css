@@ -810,7 +810,7 @@ mark{background:rgba(245,200,0,.2);color:var(--t1);border-radius:2px;padding:0 1
   }
   .item-row > .item-total::before,
   .adic-row > .item-total::before{
-    content:"Subtotal:";
+    content:"Con IVA:";
     font-size:11px;
     color:var(--t3);
     font-weight:500;

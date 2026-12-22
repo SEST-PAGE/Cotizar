@@ -56,6 +56,12 @@ function ivaPctItem(it,c){
 }
 // — : cotización antigua con IVA mixto, de la que solo se guardó el promedio
 function textoIvaItem(p){return p<=0?'No':IVA_OPCIONES.includes(p)?p+'%':'—';}
+// Valor de la fila en el editor: con IVA, y debajo cuánto es de IVA (sin el descuento general)
+function totalFilaHTML(it){
+  const base=round2(round2(it.cantidad)*round2(it.precio_unitario));
+  const iva=round2(base*normalizarIvaPct(it)/100);
+  return`<div class="item-total" title="Sin IVA: $${base.toFixed(2)}"><div>$${round2(base+iva).toFixed(2)}<div style="font-size:9.5px;font-weight:500;color:var(--t3);margin-top:1px;white-space:nowrap">${iva>0?`IVA $${iva.toFixed(2)}`:'Sin IVA'}</div></div></div>`;
+}
 function ivaValorDesdeLineas(todos,descPct){
   const d=Math.max(0,Math.min(100,parseFloat(descPct)||0))/100;
   return todos.reduce((sum,it)=>{
@@ -617,10 +623,10 @@ function renderItems(){
       <input class="item-inp num-plain" type="number" value="${it.precio_unitario}" min="0" step="0.01" style="text-align:right" placeholder="Precio"
         onchange="cotItems[${i}].precio_unitario=Math.max(0,parseFloat(this.value)||0);renderItems();calcTotals()"/>
       <select class="item-inp iva-sel" title="IVA"
-        onchange="var v=parseFloat(this.value);cotItems[${i}].iva_pct=v;cotItems[${i}].tiene_iva=v>0;calcTotals()">
+        onchange="var v=parseFloat(this.value);cotItems[${i}].iva_pct=v;cotItems[${i}].tiene_iva=v>0;renderItems();calcTotals()">
         ${opcionesIvaHTML(it)}
       </select>
-      <div class="item-total">$${(it.cantidad*it.precio_unitario).toFixed(2)}</div>
+      ${totalFilaHTML(it)}
       <button type="button" class="del-item" title="Quitar" onclick="cotItems.splice(${i},1);renderItems();calcTotals()"><i data-lucide="x" style="width:15px;height:15px"></i></button>
     </div>`).join('');
   refreshIcons();
@@ -644,10 +650,10 @@ function renderAdic(){
       <input class="item-inp num-plain" type="number" value="${it.precio_unitario}" min="0" step="0.01" style="text-align:right" placeholder="0"
         onchange="cotAdic[${i}].precio_unitario=Math.max(0,parseFloat(this.value)||0);renderAdic();calcTotals()"/>
       <select class="item-inp iva-sel" title="IVA"
-        onchange="var v=parseFloat(this.value);cotAdic[${i}].iva_pct=v;cotAdic[${i}].tiene_iva=v>0;calcTotals()">
+        onchange="var v=parseFloat(this.value);cotAdic[${i}].iva_pct=v;cotAdic[${i}].tiene_iva=v>0;renderAdic();calcTotals()">
         ${opcionesIvaHTML(it)}
       </select>
-      <div class="item-total">$${(it.cantidad*it.precio_unitario).toFixed(2)}</div>
+      ${totalFilaHTML(it)}
       <button type="button" class="del-item" title="Quitar" onclick="cotAdic.splice(${i},1);renderAdic();calcTotals()"><i data-lucide="x" style="width:15px;height:15px"></i></button>
     </div>`).join('');
   refreshIcons();
