@@ -222,7 +222,7 @@ if (window.matchMedia('(pointer: coarse)').matches) {
 //==================================================================================================================================
 function ir(sec){
   document.querySelectorAll('.sec').forEach(s=>s.classList.remove('on'));
-  document.querySelectorAll('.nav-item[data-nav]').forEach(n=>n.classList.toggle('on',n.dataset.nav===sec));
+  document.querySelectorAll('[data-nav]').forEach(n=>n.classList.toggle('on',n.dataset.nav===sec));
   const secEl=document.getElementById('sec-'+sec);
   if(secEl)secEl.classList.add('on');
   const contentEl=document.querySelector('.content');
@@ -331,18 +331,22 @@ function renderCots(lista){
   if(!lista.length){el.innerHTML='<div class="empty"><div class="empty-ico" style="display:flex;justify-content:center;color:var(--t3)"><i data-lucide="file-text" style="width:36px;height:36px"></i></div><p>Sin cotizaciones</p></div>';refreshIcons();return;}
   el.innerHTML=tablaCotsHTML(lista,true);refreshIcons();
 }
+// Total de la lista, visible solo en el celular
+function contadorHTML(n,uno,varios){return`<div class="mt-n">${n} ${n===1?uno:varios}</div>`;}
+// En el celular, tocar una de las últimas cotizaciones la abre
+function verReciente(e,id){if(window.innerWidth<=768&&!e.target.closest('select'))verCot(id);}
 function tablaCotsHTML(lista,acc){
-  return`<table><thead><tr><th>N\u00famero</th><th>Cliente</th><th>T\u00edtulo</th><th>Estado</th><th>Total</th><th>Fecha</th>${acc?'<th></th>':''}</tr></thead><tbody>${lista.map(c=>`
-  <tr>
-    <td><span style="font-family:'DM Mono',monospace;font-size:12px;color:var(--acc)">${esc(c.numero)}</span></td>
-    <td><div style="font-weight:500">${esc(c.cliente_nombre||'\u2014')}</div>${c.cliente_empresa?`<div style="font-size:11px;color:var(--t3)">${esc(c.cliente_empresa)}</div>`:''}</td>
-    <td>${esc(c.titulo||'\u2014')}</td>
-    <td><select style="background:transparent;border:none;cursor:pointer;font-size:11px;font-weight:600;text-transform:uppercase;color:var(--t2)" onchange="cambiarEstado(${c.id},this.value)">
+  return`${acc?contadorHTML(lista.length,'cotización','cotizaciones'):''}<table class="tc tc-cot"><thead><tr><th>N\u00famero</th><th>Cliente</th><th>T\u00edtulo</th><th>Estado</th><th>Total</th><th>Fecha</th>${acc?'<th></th>':''}</tr></thead><tbody>${lista.map(c=>`
+  <tr${acc?'':` onclick="verReciente(event,${c.id})"`}>
+    <td class="tc-cod"><span style="font-family:'DM Mono',monospace;font-size:12px;color:var(--acc)">${esc(c.numero)}</span></td>
+    <td class="tc-tit"><div style="font-weight:500">${esc(c.cliente_nombre||'\u2014')}</div>${c.cliente_empresa?`<div style="font-size:11px;color:var(--t3)">${esc(c.cliente_empresa)}</div>`:''}</td>
+    <td class="tc-sub">${esc(c.titulo||'\u2014')}</td>
+    <td class="tc-est"><select class="est est-${esc(c.estado)}" aria-label="Estado" style="background:transparent;border:none;cursor:pointer;font-size:11px;font-weight:600;text-transform:uppercase;color:var(--t2)" onchange="this.className='est est-'+this.value;cambiarEstado(${c.id},this.value)">
       ${['borrador','enviada','aprobada','rechazada','facturada'].map(e=>`<option value="${e}"${e===c.estado?' selected':''}>${e}</option>`).join('')}
     </select></td>
-    <td style="font-family:'DM Mono',monospace;font-weight:700">$${parseFloat(c.total||0).toFixed(2)}</td>
-    <td style="font-size:12px;color:var(--t3)">${new Date(c.creado_en).toLocaleDateString('es-EC')}</td>
-    ${acc?`<td><div style="display:flex;gap:5px;align-items:center">
+    <td class="tc-val" style="font-family:'DM Mono',monospace;font-weight:700">$${parseFloat(c.total||0).toFixed(2)}</td>
+    <td class="tc-fec" style="font-size:12px;color:var(--t3)">${new Date(c.creado_en).toLocaleDateString('es-EC')}</td>
+    ${acc?`<td class="tc-acc"><div style="display:flex;gap:5px;align-items:center">
       <button type="button" class="btn btn-ghost btn-sm" onclick="verCot(${c.id})"><i data-lucide="eye" style="width:14px;height:14px"></i> Ver</button>
       <button type="button" class="btn btn-info btn-sm" onclick="exportarPDFDirecto(${c.id})" title="Exportar PDF"><i data-lucide="file-down" style="width:14px;height:14px"></i></button>
       <button type="button" class="btn btn-ok btn-sm" onclick="prepEditarCot(${c.id})" title="Editar"><i data-lucide="pencil" style="width:14px;height:14px"></i></button>
@@ -387,28 +391,28 @@ async function verCot(id){
 }
 function cotDetailHTML(c){
   const items=c.items||[],fecha=new Date(c.creado_en).toLocaleDateString('es-EC',{day:'2-digit',month:'long',year:'numeric'});
-  return`<div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:20px">
-    <div><div style="font-size:10px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;color:var(--t3);margin-bottom:8px">DATOS DEL CLIENTE</div>
+  return`<div class="ver-datos" style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:20px">
+    <div><div style="font-size:10px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;color:var(--t3);margin-bottom:8px">Datos del cliente</div>
       <div style="font-size:14px;font-weight:600;margin-bottom:4px">${esc(c.cliente_nombre||'Sin cliente')}</div>
       ${c.cliente_ruc?`<div style="color:var(--t3);font-size:12px">RUC/C.I.: ${esc(c.cliente_ruc)}</div>`:''}
       ${c.cliente_telefono?`<div style="color:var(--t3);font-size:12px">Tel: ${esc(c.cliente_telefono)}</div>`:''}
       ${c.cliente_email?`<div style="color:var(--t3);font-size:12px">${esc(c.cliente_email)}</div>`:''}
     </div>
-    <div><div style="font-size:10px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;color:var(--t3);margin-bottom:8px">COTIZACI\u00d3N</div>
+    <div><div style="font-size:10px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;color:var(--t3);margin-bottom:8px">Cotizaci\u00f3n</div>
       <div style="font-size:14px;font-weight:600;font-family:'DM Mono',monospace;color:var(--acc)">${esc(c.numero)}</div>
       <div style="color:var(--t2);font-size:13px;margin-top:4px">${esc(c.titulo)}</div>
       <div style="color:var(--t3);font-size:12px;margin-top:4px">Fecha: ${fecha}</div>
       <div style="margin-top:8px"><span class="badge b-${esc(c.estado)}">${esc(c.estado)}</span></div>
     </div>
   </div>
-  <div style="overflow-x:auto;margin-bottom:16px"><table><thead><tr><th>#</th><th>Descripci\u00f3n</th><th>Cant.</th><th>Unidad</th><th>P. Unit.</th><th>IVA</th><th>Con IVA</th></tr></thead>
-  <tbody>${items.map((it,i)=>`<tr><td style="color:var(--t3);font-size:12px">${i+1}</td><td>${esc(it.descripcion||it.material_nombre||'\u2014')}</td>
+  <div style="overflow-x:auto;margin-bottom:16px"><table class="tc-items"><thead><tr><th>#</th><th>Descripci\u00f3n</th><th>Cant.</th><th>Unidad</th><th>P. Unit.</th><th>IVA</th><th>Con IVA</th></tr></thead>
+  <tbody>${items.map((it,i)=>`<tr><td class="ti-n" style="color:var(--t3);font-size:12px">${i+1}</td><td class="ti-des">${esc(it.descripcion||it.material_nombre||'\u2014')}</td>
     <td style="text-align:center;font-family:'DM Mono',monospace">${parseFloat(it.cantidad).toFixed(2)}</td>
     <td style="color:var(--t3)">${esc(it.unidad||it.material_unidad||'\u2014')}</td>
-    <td style="font-family:'DM Mono',monospace">$${parseFloat(it.precio_unitario).toFixed(2)}</td>
-    <td style="text-align:center;color:var(--t2)">${textoIvaItem(ivaPctItem(it,c))}</td>
-    <td style="font-family:'DM Mono',monospace;font-weight:700">${valorConIvaHTML(filaConIva(parseFloat(it.subtotal)||0,ivaPctItem(it,c)))}</td></tr>`).join('')}</tbody></table></div>
-  <div style="display:flex;justify-content:flex-end"><div style="min-width:240px">
+    <td class="ti-pre" style="font-family:'DM Mono',monospace">$${parseFloat(it.precio_unitario).toFixed(2)}</td>
+    <td class="ti-iva" style="text-align:center;color:var(--t2)">${textoIvaItem(ivaPctItem(it,c))}</td>
+    <td class="ti-tot" style="font-family:'DM Mono',monospace;font-weight:700">${valorConIvaHTML(filaConIva(parseFloat(it.subtotal)||0,ivaPctItem(it,c)))}</td></tr>`).join('')}</tbody></table></div>
+  <div class="ver-tot" style="display:flex;justify-content:flex-end"><div style="min-width:240px">
     <div style="display:flex;justify-content:space-between;padding:4px 0;color:var(--t2)"><span>Subtotal sin IVA</span><span style="font-family:'DM Mono',monospace">$${parseFloat(c.subtotal||0).toFixed(2)}</span></div>
     ${parseFloat(c.descuento_valor||0)>0?`<div style="display:flex;justify-content:space-between;padding:4px 0;color:var(--ok)"><span>Descuento (${c.descuento_pct}%)</span><span>-$${parseFloat(c.descuento_valor).toFixed(2)}</span></div>`:''}
     <div style="display:flex;justify-content:space-between;padding:4px 0;color:var(--t2)"><span>${textoIvaGuardada(c)}</span><span style="font-family:'DM Mono',monospace">$${parseFloat(c.iva_valor||0).toFixed(2)}</span></div>
@@ -481,16 +485,19 @@ async function eliminarMat(id){
 
 /* CLIENTES */
 function filtrarClis(){const q=sGet('bc');renderClis(q?clis.filter(c=>match(`${c.nombre} ${c.empresa||''} ${c.ruc_cedula||''} ${c.email||''}`,q)):clis);}
+function inicial(nombre){return esc((nombre||'?').trim().charAt(0).toUpperCase());}
+// Teléfono o correo: en el celular se toca para llamar o escribir
+function enlaceHTML(tipo,valor){return valor?`<a class="tc-link" href="${tipo}:${esc(tipo==='tel'?valor.replace(/[^\d+]/g,''):valor.trim())}">${esc(valor)}</a>`:'\u2014';}
 function renderClis(lista){
   const el=document.getElementById('tbl-clis');
   if(!lista.length){el.innerHTML='<div class="empty"><div class="empty-ico" style="display:flex;justify-content:center;color:var(--t3)"><i data-lucide="users" style="width:36px;height:36px"></i></div><p>Sin clientes</p></div>';refreshIcons();return;}
-  el.innerHTML=`<table><thead><tr><th>Nombre</th><th>Empresa</th><th>RUC/C\u00e9dula</th><th>Tel\u00e9fono</th><th>Email</th><th></th></tr></thead>
+  el.innerHTML=`${contadorHTML(lista.length,'cliente','clientes')}<table class="tc tc-cli"><thead><tr><th>Nombre</th><th>Empresa</th><th>RUC/C\u00e9dula</th><th>Tel\u00e9fono</th><th>Email</th><th></th></tr></thead>
   <tbody>${lista.map(c=>`<tr>
-    <td style="font-weight:500">${esc(c.nombre)}</td><td style="color:var(--t2)">${esc(c.empresa||'\u2014')}</td>
-    <td style="font-family:'DM Mono',monospace;font-size:12px;color:var(--t3)">${esc(c.ruc_cedula||'\u2014')}</td>
-    <td style="color:var(--t3);font-size:13px">${esc(c.telefono||'\u2014')}</td>
-    <td style="color:var(--t3);font-size:13px">${esc(c.email||'\u2014')}</td>
-    <td><div style="display:flex;gap:5px;align-items:center"><button type="button" class="btn btn-ghost btn-sm" onclick="editarCli(${c.id})" title="Editar"><i data-lucide="pencil" style="width:14px;height:14px"></i></button><button type="button" class="btn btn-danger btn-sm" onclick="eliminarCli(${c.id})" title="Eliminar"><i data-lucide="trash-2" style="width:14px;height:14px"></i></button></div></td>
+    <td class="tc-tit" style="font-weight:500"><span class="tc-av">${inicial(c.nombre)}</span>${esc(c.nombre)}</td><td class="tc-sub" style="color:var(--t2)">${esc(c.empresa||'\u2014')}</td>
+    <td class="tc-dato" data-l="RUC / Cédula" style="font-family:'DM Mono',monospace;font-size:12px;color:var(--t3)">${esc(c.ruc_cedula||'\u2014')}</td>
+    <td class="tc-dato" data-l="Teléfono" style="color:var(--t3);font-size:13px">${enlaceHTML('tel',c.telefono)}</td>
+    <td class="tc-dato" data-l="Correo" style="color:var(--t3);font-size:13px">${enlaceHTML('mailto',c.email)}</td>
+    <td class="tc-acc"><div style="display:flex;gap:5px;align-items:center"><button type="button" class="btn btn-ghost btn-sm" onclick="editarCli(${c.id})" title="Editar"><i data-lucide="pencil" style="width:14px;height:14px"></i></button><button type="button" class="btn btn-danger btn-sm" onclick="eliminarCli(${c.id})" title="Eliminar"><i data-lucide="trash-2" style="width:14px;height:14px"></i></button></div></td>
   </tr>`).join('')}</tbody></table>`;
   refreshIcons();
 }
@@ -608,6 +615,7 @@ function renderNcMats(lista){
 /* Items del catálogo */
 function addItem(matId){
   const mat=mats.find(m=>m.id===matId);if(!mat)return;
+  if(!sGet('nc-numero'))limpiarCot(false); // primera vez desde el catálogo: pone número y fecha
   const ex=cotItems.find(i=>i.material_id===mat.id);
   if(ex){ex.cantidad=Math.max(1,(parseInt(ex.cantidad,10)||1)+1);renderItems();calcTotals();renderNcMats();return;}
   cotItems.push({material_id:mat.id,descripcion:mat.nombre,cantidad:1,unidad:mat.unidad||'unidad',precio_unitario:parseFloat(mat.precio_venta)||0,iva_pct:ivaGlobalOn?15:0,tiene_iva:ivaGlobalOn});
@@ -1952,11 +1960,11 @@ document.addEventListener('click',e=>{
 function renderCatsAdmin(){
   const el=document.getElementById('tbl-cats-admin');if(!el)return;
   if(!cats.length){el.innerHTML='<div class="empty"><p>Sin categor\u00edas</p></div>';return;}
-  el.innerHTML=`<table><thead><tr><th>Nombre</th><th>Descripci\u00f3n</th><th>Materiales</th></tr></thead>
+  el.innerHTML=`${contadorHTML(cats.length,'categoría','categorías')}<table class="tc tc-cat"><thead><tr><th>Nombre</th><th>Descripci\u00f3n</th><th>Materiales</th></tr></thead>
   <tbody>${cats.map(c=>`<tr>
-    <td style="font-weight:600">${esc(c.nombre)}</td>
-    <td style="color:var(--t3)">${esc(c.descripcion||'\u2014')}</td>
-    <td style="color:var(--t3);font-size:12px">${mats.filter(m=>m.categoria_id===c.id).length} materiales</td>
+    <td class="tc-tit" style="font-weight:600">${esc(c.nombre)}</td>
+    <td class="tc-sub" style="color:var(--t3)">${esc(c.descripcion||'\u2014')}</td>
+    <td class="tc-num" style="color:var(--t3);font-size:12px">${mats.filter(m=>m.categoria_id===c.id).length} materiales</td>
   </tr>`).join('')}</tbody></table>`;
 }
 function abrirModalCat(){
@@ -1995,24 +2003,24 @@ async function cargarUsuarios(){
   if(isErr(r)){el.innerHTML=`<div class="empty"><p>${r.msg}</p></div>`;return;}
   usuarios=r;
   const isPrincipalAdmin=usuario?.rol==='admin';
-  el.innerHTML=`<table><thead><tr><th>Nombre</th><th>Email</th><th>Rol / Nivel</th><th>Acceso Admin</th><th>Compartir datos</th><th>Estado</th></tr></thead>
+  el.innerHTML=`${contadorHTML(usuarios.length,'usuario','usuarios')}<table class="tc tc-usu"><thead><tr><th>Nombre</th><th>Email</th><th>Rol / Nivel</th><th>Acceso Admin</th><th>Compartir datos</th><th>Estado</th></tr></thead>
   <tbody>${usuarios.map(u=>`<tr>
-    <td style="font-weight:600">${esc(u.nombre)}</td>
-    <td style="color:var(--t3);font-size:13px">${esc(u.email)}</td>
-    <td>${rolIconHTML(u)}</td>
-    <td>${u.rol!=='admin'?`<div style="display:flex;align-items:center;gap:8px">
-      ${isPrincipalAdmin?`<div onclick="togglePermisoAdmin(${u.id},${u.permisos==='admin'?'false':'true'})"
+    <td class="tc-tit" style="font-weight:600"><span class="tc-av">${inicial(u.nombre)}</span>${esc(u.nombre)}</td>
+    <td class="tc-sub" style="color:var(--t3);font-size:13px">${esc(u.email)}</td>
+    <td class="tc-dato" data-l="Rol">${rolIconHTML(u)}</td>
+    <td class="tc-dato${u.rol==='admin'?' tc-no':''}" data-l="Acceso admin">${u.rol!=='admin'?`<div style="display:flex;align-items:center;gap:8px">
+      ${isPrincipalAdmin?`<div class="tg" onclick="togglePermisoAdmin(${u.id},${u.permisos==='admin'?'false':'true'})"
         style="width:36px;height:20px;border-radius:99px;background:${u.permisos==='admin'?'rgba(192,132,252,.4)':'var(--s4)'};position:relative;cursor:pointer;transition:background .2s;flex-shrink:0;border:1px solid var(--bd2)">
         <div style="position:absolute;top:3px;left:${u.permisos==='admin'?'18':'3'}px;width:12px;height:12px;border-radius:50%;background:${u.permisos==='admin'?'#c084fc':'var(--t3)'};transition:left .2s"></div>
       </div>
       <span style="color:${u.permisos==='admin'?'#c084fc':'var(--t3)'};font-size:12px;font-weight:600">${u.permisos==='admin'?'Con acceso':'Sin acceso'}</span>`
       :`<span style="font-size:12px;color:var(--t3)">Solo el admin principal puede cambiar</span>`}
     </div>`:`<span style="font-size:12px;color:var(--t3)">Es administrador principal</span>`}</td>
-    <td><div style="display:flex;align-items:center;gap:6px">
+    <td class="tc-dato" data-l="Comparte datos"><div style="display:flex;align-items:center;gap:6px">
       <div style="width:10px;height:10px;border-radius:50%;background:${u.compartir_datos?'var(--ok)':'var(--s4)'}"></div>
       <span style="font-size:12px;color:${u.compartir_datos?'var(--ok)':'var(--t3)'};">${u.compartir_datos?'Activo':'Inactivo'}</span>
     </div></td>
-    <td>
+    <td class="tc-dato" data-l="Estado">
       ${(()=>{
         const fiveMin = 5*60*1000;
         const online = u.last_seen && (Date.now() - new Date(u.last_seen).getTime()) < fiveMin;
@@ -4337,14 +4345,14 @@ async function cargarEquipo(){
     if(isErr(rq)||!Array.isArray(rq)||!rq.length){
       tblCots.innerHTML='<div class="empty"><div class="empty-ico" style="display:flex;justify-content:center;color:var(--t3)"><i data-lucide="file-text" style="width:36px;height:36px"></i></div><p>Ningún usuario ha compartido cotizaciones todavía</p></div>';
     } else {
-      tblCots.innerHTML=`<table><thead><tr><th>N°</th><th>Título / Cliente</th><th>Estado</th><th>Total</th><th>Usuario</th><th>Acciones</th></tr></thead>
+      tblCots.innerHTML=`<table class="tc tc-eqc"><thead><tr><th>N°</th><th>Título / Cliente</th><th>Estado</th><th>Total</th><th>Usuario</th><th>Acciones</th></tr></thead>
         <tbody>${rq.map(c=>`<tr>
-          <td style="font-size:11px;color:var(--t3)">${esc(c.numero||'—')}</td>
-          <td><div style="font-weight:500;color:var(--t1)">${esc(c.titulo||'—')}</div><div style="font-size:11px;color:var(--t3)">${esc(c.cliente_nombre||'Sin cliente')}</div></td>
-          <td><span class="badge ${c.estado==='aprobada'?'ok':c.estado==='rechazada'?'err':'warn'}">${esc(c.estado||'—')}</span></td>
-          <td style="font-weight:600">$${(+c.total||0).toFixed(2)}</td>
-          <td style="font-size:12px;color:var(--t3)">${esc(c.usuario_nombre||'—')}</td>
-          <td><button class="btn btn-ghost" style="height:28px;font-size:11px;padding:0 8px" onclick="editarCotCompartida(${c.id})"><i data-lucide="pencil" style="width:13px;height:13px"></i> Editar</button></td>
+          <td class="tc-cod" style="font-size:11px;color:var(--t3)">${esc(c.numero||'—')}</td>
+          <td class="tc-tit"><div style="font-weight:500;color:var(--t1)">${esc(c.titulo||'—')}</div><div style="font-size:11px;color:var(--t3)">${esc(c.cliente_nombre||'Sin cliente')}</div></td>
+          <td class="tc-est"><span class="badge est-${esc(c.estado)} ${c.estado==='aprobada'?'ok':c.estado==='rechazada'?'err':'warn'}">${esc(c.estado||'—')}</span></td>
+          <td class="tc-val" style="font-weight:600">$${(+c.total||0).toFixed(2)}</td>
+          <td class="tc-dato" data-l="Usuario" style="font-size:12px;color:var(--t3)">${esc(c.usuario_nombre||'—')}</td>
+          <td class="tc-acc"><button class="btn btn-ghost" style="height:28px;font-size:11px;padding:0 8px" onclick="editarCotCompartida(${c.id})"><i data-lucide="pencil" style="width:13px;height:13px"></i> Editar</button></td>
         </tr>`).join('')}</tbody></table>`;
     }
     refreshIcons();
@@ -4356,13 +4364,13 @@ async function cargarEquipo(){
     if(isErr(rc)||!Array.isArray(rc)||!rc.length){
       tblClis.innerHTML='<div class="empty"><div class="empty-ico" style="display:flex;justify-content:center;color:var(--t3)"><i data-lucide="users" style="width:36px;height:36px"></i></div><p>Ningún usuario ha compartido clientes todavía</p></div>';
     } else {
-      tblClis.innerHTML=`<table><thead><tr><th>Nombre</th><th>Empresa</th><th>Teléfono</th><th>Email</th><th>Compartido por</th></tr></thead>
+      tblClis.innerHTML=`<table class="tc tc-cli"><thead><tr><th>Nombre</th><th>Empresa</th><th>Teléfono</th><th>Email</th><th>Compartido por</th></tr></thead>
         <tbody>${rc.map(c=>`<tr>
-          <td style="font-weight:500">${esc(c.nombre)}</td>
-          <td style="color:var(--t2)">${esc(c.empresa||'—')}</td>
-          <td style="color:var(--t3)">${esc(c.telefono||'—')}</td>
-          <td style="color:var(--t3)">${esc(c.email||'—')}</td>
-          <td style="font-size:12px;color:var(--t3)">${esc(c.usuario_nombre||'—')}</td>
+          <td class="tc-tit" style="font-weight:500"><span class="tc-av">${inicial(c.nombre)}</span>${esc(c.nombre)}</td>
+          <td class="tc-sub" style="color:var(--t2)">${esc(c.empresa||'—')}</td>
+          <td class="tc-dato" data-l="Teléfono" style="color:var(--t3)">${enlaceHTML('tel',c.telefono)}</td>
+          <td class="tc-dato" data-l="Correo" style="color:var(--t3)">${enlaceHTML('mailto',c.email)}</td>
+          <td class="tc-dato" data-l="Compartido por" style="font-size:12px;color:var(--t3)">${esc(c.usuario_nombre||'—')}</td>
         </tr>`).join('')}</tbody></table>`;
     }
     // Merge shared clients into clis for search
@@ -6534,7 +6542,7 @@ function applyModulo(mod, enabled) {
   const cfg = MODULOS_CONFIG[mod];
   if (!cfg) return;
   cfg.navs.forEach(nav => {
-    document.querySelectorAll(`.nav-item[data-nav="${nav}"]`).forEach(el => {
+    document.querySelectorAll(`[data-nav="${nav}"]`).forEach(el => {
       el.style.display = enabled ? 'flex' : 'none';
     });
   });

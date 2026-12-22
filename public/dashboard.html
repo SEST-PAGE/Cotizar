@@ -13,7 +13,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600;9..40,700&family=DM+Mono:wght@400;500&display=swap"
     rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=1.0.7" />
+  <link rel="stylesheet" href="style.css?v=1.0.8" />
   <script src="/vendor/lucide-0.460.0.min.js"></script>
   <script src="/vendor/html2pdf-0.10.1.bundle.min.js"></script>
   <script src="/vendor/jspdf-2.5.1.umd.min.js"></script>
@@ -142,6 +142,14 @@
       </div>
       <button class="btn-out" onclick="logout()">Cerrar sesión</button>
     </div>
+  </nav>
+  <!-- Barra inferior (solo celular) -->
+  <nav class="bnav" aria-label="Navegación principal">
+    <button type="button" data-nav="inicio" class="on" onclick="ir('inicio')"><i data-lucide="house"></i>Inicio</button>
+    <button type="button" data-nav="cotizaciones" onclick="ir('cotizaciones')"><i data-lucide="file-text"></i>Cotizaciones</button>
+    <button type="button" data-nav="nueva-cot" onclick="abrirNuevaCot()"><span class="bnav-mas"><i data-lucide="plus"></i></span>Nueva</button>
+    <button type="button" data-nav="materiales" onclick="ir('materiales')"><i data-lucide="package"></i>Materiales</button>
+    <button type="button" data-nav="clientes" onclick="ir('clientes')"><i data-lucide="users"></i>Clientes</button>
   </nav>
   <div class="main" id="main-content">
     <div class="topbar">
@@ -323,7 +331,7 @@
       </div>
 
       <!-- COTIZACIONES lista -->
-      <div class="sec" id="sec-cotizaciones">
+      <div class="sec sec-lista" id="sec-cotizaciones">
         <div class="card">
           <div class="card-head">
             <div class="card-title" style="display: flex; align-items: center; gap: 8px">
@@ -348,7 +356,7 @@
                 <input class="inp-search" id="bq" placeholder="n&#250;mero, cliente, t&#237;tulo&#8230;"
                   oninput="filtrarCots()" style="padding-left: 34px" />
               </div>
-              <button type="button" class="btn btn-acc" onclick="abrirNuevaCot()">
+              <button type="button" class="btn btn-acc btn-ico-m" aria-label="Nueva cotización" onclick="abrirNuevaCot()">
                 <i data-lucide="zap" style="width: 16px; height: 16px"></i>
                 Nueva cotizaci&#243;n
               </button>
@@ -490,12 +498,12 @@
                           "></div>
                     </div>
                     <button type="button" class="btn btn-ghost btn-sm" onclick="limpiarClienteNc()"
-                      title="Limpiar datos del cliente">
+                      title="Limpiar datos del cliente" aria-label="Limpiar datos del cliente">
                       <i data-lucide="eraser" style="width: 13px; height: 13px"></i>
                     </button>
                   </div>
                 </div>
-                <div class="nc-card-body">
+                <div class="nc-card-body nc-cli-form">
                   <input type="hidden" id="nc-cliente-id" value="" />
                   <div class="g5">
                     <div class="fld">
@@ -755,7 +763,7 @@
       <!-- /sec-nueva-cot -->
 
       <!-- MATERIALES -->
-      <div class="sec" id="sec-materiales">
+      <div class="sec sec-lista" id="sec-materiales">
         <div class="card">
           <div class="card-head">
             <div class="card-title" style="display: flex; align-items: center; gap: 8px">
@@ -2138,7 +2146,7 @@
       </div>
 
       <!-- CLIENTES -->
-      <div class="sec" id="sec-clientes">
+      <div class="sec sec-lista" id="sec-clientes">
         <div class="card">
           <div class="card-head">
             <div class="card-title" style="display: flex; align-items: center; gap: 8px">
@@ -2179,7 +2187,7 @@
       </div>
 
       <!-- CATEGORIAS (admin) -->
-      <div class="sec" id="sec-categorias">
+      <div class="sec sec-lista" id="sec-categorias">
         <div class="card">
           <div class="card-head">
             <div class="card-title" style="display: flex; align-items: center; gap: 8px">
@@ -2208,7 +2216,7 @@
       </div>
 
       <!-- USUARIOS (admin) -->
-      <div class="sec" id="sec-usuarios">
+      <div class="sec sec-lista" id="sec-usuarios">
         <div class="card">
           <div class="card-head">
             <div class="card-title" style="display: flex; align-items: center; gap: 8px">
@@ -2250,7 +2258,7 @@
               usuarios seleccionados ver&#225;n tu informaci&#243;n.
             </div>
             <!-- Toggles granulares -->
-            <div style="
+            <div class="eq-tgs" style="
                   display: flex;
                   flex-wrap: wrap;
                   gap: 12px;
@@ -2267,7 +2275,7 @@
                   ">
                 <i data-lucide="file-text" style="width: 14px; height: 14px; color: var(--acc)"></i>
                 <span style="font-size: 12px; color: var(--t2)">Mis cotizaciones:</span>
-                <div id="eq-toggle-cots" onclick="toggleCompartirTipo('cotizaciones')" style="
+                <div id="eq-toggle-cots" class="tg" onclick="toggleCompartirTipo('cotizaciones')" style="
                       width: 36px;
                       height: 20px;
                       border-radius: 99px;
@@ -2302,7 +2310,7 @@
                   ">
                 <i data-lucide="users" style="width: 14px; height: 14px; color: var(--acc)"></i>
                 <span style="font-size: 12px; color: var(--t2)">Mis clientes:</span>
-                <div id="eq-toggle-clis" onclick="toggleCompartirTipo('clientes')" style="
+                <div id="eq-toggle-clis" class="tg" onclick="toggleCompartirTipo('clientes')" style="
                       width: 36px;
                       height: 20px;
                       border-radius: 99px;
@@ -2968,7 +2976,7 @@
   </div>
   <div id="pdf-template"></div>
   <div id="toast"></div>
-  <script src="IVAConfig.js?v=1.1.17"></script>
+  <script src="IVAConfig.js?v=1.1.18"></script>
   <!-- MODAL: Guardar cálculo de cable -->
   <div class="modal-bg" id="m-cc-guardar" onclick="if (event.target === this) closeModal('m-cc-guardar');">
     <div class="modal" style="max-width: 440px">
