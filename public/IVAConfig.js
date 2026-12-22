@@ -37,10 +37,23 @@ function normalizarIvaPct(i){
   let p=i.iva_pct;
   if(p!==undefined&&p!==null&&p!==''){
     p=parseFloat(p);
-    if(IVA_OPCIONES.includes(p))return p;
+    if(p>=0&&p<=100)return p;
   }
   if(i.tiene_iva===false)return 0;
   return 15;
+}
+// <option> de IVA; incluye la tasa actual aunque no sea estándar (p. ej. la efectiva de una cotización con IVA mixto)
+function opcionesIvaHTML(it){
+  const p=normalizarIvaPct(it);
+  const ops=IVA_OPCIONES.includes(p)?IVA_OPCIONES:[...IVA_OPCIONES,p].sort((a,b)=>a-b);
+  return ops.map(o=>`<option value="${o}"${p===o?' selected':''}>${o===0?'No':o+'%'}</option>`).join('');
+}
+// Tasa de IVA con la que se guardó una cotización (los ítems no guardan la suya).
+// Sin monto que gravar la tasa guardada no significa nada: se usa la predeterminada.
+function ivaPctGuardado(c){
+  const p=parseFloat(c.iva_pct);
+  const net=(parseFloat(c.subtotal)||0)-(parseFloat(c.descuento_valor)||0);
+  return p>=0&&net>0?p:15;
 }
 function ivaValorDesdeLineas(todos,descPct){
   const d=Math.max(0,Math.min(100,parseFloat(descPct)||0))/100;
@@ -469,12 +482,25 @@ function genNum(){const d=new Date();return`SEST-${d.getFullYear()}${String(d.ge
 function abrirNuevaCot(matId=null){
   ir('nueva-cot');
   irSubTab('base-mat');
-  if(cotItems.length===0&&cotAdic.length===0)limpiarCot(false);
+  if(cotEditandoId){
+    // Hay una cotización guardada abierta: soltarla para no sobrescribirla
+    if(_firmaCot()!==cotFirmaGuardada&&!confirm(`Tienes cambios sin guardar en ${sGet('nc-numero')}.\n¿Descartarlos y empezar una cotización nueva?`)){
+      irSubTab('cotizacion');return;
+    }
+    limpiarCot(false);
+  } else if(cotItems.length===0&&cotAdic.length===0)limpiarCot(false);
   if(matId){addItem(matId);irSubTab('cotizacion');}
+}
+
+// Contenido actual del formulario, para detectar cambios sin guardar
+let cotFirmaGuardada='';
+function _firmaCot(){
+  return JSON.stringify([cotItems,cotAdic,...['nc-validez','nc-cliente','nc-ruc','nc-telefono','nc-email','nc-direccion','nc-descripcion','nc-descuento','nc-notas','nc-forma-pago','nc-cliente-id'].map(sGet)]);
 }
 
 function limpiarCot(mostrarAviso){
   cotItems=[];cotAdic=[];cotEditandoId=null;
+  setIvaGlobal(true);
   sSet('nc-numero',genNum());sSet('nc-fecha',new Date().toISOString().split('T')[0]);
   sSet('nc-validez','30');sSet('nc-cliente','');sSet('nc-ruc','');sSet('nc-telefono','');
   sSet('nc-email','');sSet('nc-direccion','');sSet('nc-descripcion','');
@@ -538,7 +564,7 @@ function addItem(matId){
   const mat=mats.find(m=>m.id===matId);if(!mat)return;
   const ex=cotItems.find(i=>i.material_id===mat.id);
   if(ex){ex.cantidad=Math.max(1,(parseInt(ex.cantidad,10)||1)+1);renderItems();calcTotals();renderNcMats();return;}
-  cotItems.push({material_id:mat.id,descripcion:mat.nombre,cantidad:1,unidad:mat.unidad||'unidad',precio_unitario:parseFloat(mat.precio_venta)||0,iva_pct:15,tiene_iva:true});
+  cotItems.push({material_id:mat.id,descripcion:mat.nombre,cantidad:1,unidad:mat.unidad||'unidad',precio_unitario:parseFloat(mat.precio_venta)||0,iva_pct:ivaGlobalOn?15:0,tiene_iva:ivaGlobalOn});
   renderItems();calcTotals();renderNcMats();
 }
 function quitarItemPorMatId(matId){
@@ -564,8 +590,8 @@ function renderItems(){
       <input class="item-inp num-plain" type="number" value="${it.precio_unitario}" min="0" step="0.01" style="text-align:right" placeholder="Precio"
         onchange="cotItems[${i}].precio_unitario=Math.max(0,parseFloat(this.value)||0);renderItems();calcTotals()"/>
       <select class="item-inp iva-sel" title="IVA"
-        onchange="var v=parseInt(this.value,10);cotItems[${i}].iva_pct=v;cotItems[${i}].tiene_iva=v>0;calcTotals()">
-        ${IVA_OPCIONES.map(o=>`<option value="${o}"${normalizarIvaPct(it)===o?' selected':''}>${o===0?'No':o+'%'}</option>`).join('')}
+        onchange="var v=parseFloat(this.value);cotItems[${i}].iva_pct=v;cotItems[${i}].tiene_iva=v>0;calcTotals()">
+        ${opcionesIvaHTML(it)}
       </select>
       <div class="item-total">$${(it.cantidad*it.precio_unitario).toFixed(2)}</div>
       <button type="button" class="del-item" title="Quitar" onclick="cotItems.splice(${i},1);renderItems();calcTotals()"><i data-lucide="x" style="width:15px;height:15px"></i></button>
@@ -575,7 +601,7 @@ function renderItems(){
 
 /* Items adicionales */
 function agregarAdicional(){
-  cotAdic.push({descripcion:'',cantidad:1,unidad:'unidad',precio_unitario:0,iva_pct:15,tiene_iva:true});
+  cotAdic.push({descripcion:'',cantidad:1,unidad:'unidad',precio_unitario:0,iva_pct:ivaGlobalOn?15:0,tiene_iva:ivaGlobalOn});
   renderAdic();calcTotals();
 }
 function renderAdic(){
@@ -591,8 +617,8 @@ function renderAdic(){
       <input class="item-inp num-plain" type="number" value="${it.precio_unitario}" min="0" step="0.01" style="text-align:right" placeholder="0"
         onchange="cotAdic[${i}].precio_unitario=Math.max(0,parseFloat(this.value)||0);renderAdic();calcTotals()"/>
       <select class="item-inp iva-sel" title="IVA"
-        onchange="var v=parseInt(this.value,10);cotAdic[${i}].iva_pct=v;cotAdic[${i}].tiene_iva=v>0;calcTotals()">
-        ${IVA_OPCIONES.map(o=>`<option value="${o}"${normalizarIvaPct(it)===o?' selected':''}>${o===0?'No':o+'%'}</option>`).join('')}
+        onchange="var v=parseFloat(this.value);cotAdic[${i}].iva_pct=v;cotAdic[${i}].tiene_iva=v>0;calcTotals()">
+        ${opcionesIvaHTML(it)}
       </select>
       <div class="item-total">$${(it.cantidad*it.precio_unitario).toFixed(2)}</div>
       <button type="button" class="del-item" title="Quitar" onclick="cotAdic.splice(${i},1);renderAdic();calcTotals()"><i data-lucide="x" style="width:15px;height:15px"></i></button>
@@ -619,18 +645,21 @@ function buscarNcItems(){
 
 /* IVA Global Toggle */
 let ivaGlobalOn=true;
-function toggleIvaGlobal(){
-  ivaGlobalOn=!ivaGlobalOn;
-  const pct=ivaGlobalOn?15:0;
-  cotItems.forEach(i=>{i.iva_pct=pct;i.tiene_iva=ivaGlobalOn;});
-  cotAdic.forEach(i=>{i.iva_pct=pct;i.tiene_iva=ivaGlobalOn;});
-  renderItems();renderAdic();calcTotals();
+function setIvaGlobal(on){
+  ivaGlobalOn=on;
   const dot=document.getElementById('iva-toggle-dot');
   const knob=document.getElementById('iva-toggle-knob');
   const lbl=document.getElementById('iva-toggle-lbl');
   if(dot)dot.style.background=ivaGlobalOn?'var(--acc)':'var(--s4)';
   if(knob)knob.style.left=ivaGlobalOn?'14px':'2px';
   if(lbl){lbl.textContent=ivaGlobalOn?'IVA 15%':'Sin IVA';lbl.style.color=ivaGlobalOn?'var(--acc)':'var(--t3)';}
+}
+function toggleIvaGlobal(){
+  setIvaGlobal(!ivaGlobalOn);
+  const pct=ivaGlobalOn?15:0;
+  cotItems.forEach(i=>{i.iva_pct=pct;i.tiene_iva=ivaGlobalOn;});
+  cotAdic.forEach(i=>{i.iva_pct=pct;i.tiene_iva=ivaGlobalOn;});
+  renderItems();renderAdic();calcTotals();
   toast(ivaGlobalOn?'IVA 15% aplicado a todos los \u00edtems':'IVA quitado de todos los \u00edtems','info');
 }
 
@@ -678,8 +707,8 @@ let cotEditandoId=null;
 async function prepEditarCot(id){
   const r=await api(`quotes?id=${id}`);
   if(isErr(r)){toast(r.msg,'err');return;}
-  cotEditandoId=id;
   limpiarCot(false);
+  cotEditandoId=id; // después de limpiarCot, que lo pone en null
   sSet('nc-numero',r.numero);
   sSet('nc-fecha',(r.creado_en||new Date().toISOString()).split('T')[0]);
   sSet('nc-validez',r.validez_dias||30);
@@ -696,9 +725,12 @@ async function prepEditarCot(id){
   sSet('nc-notas',notasRaw.split('\n').filter(l=>!l.startsWith('Forma de pago:')).join('\n').trim());
   sSet('nc-descripcion',r.descripcion||'');
   sSet('nc-descuento',r.descuento_pct||0);
-  cotItems=(r.items||[]).map(it=>({material_id:it.material_id||null,descripcion:it.descripcion||it.material_nombre||'',cantidad:parseFloat(it.cantidad)||1,unidad:it.unidad||it.material_unidad||'unidad',precio_unitario:parseFloat(it.precio_unitario)||0,iva_pct:15,tiene_iva:true}));
+  const ivaPct=ivaPctGuardado(r);
+  setIvaGlobal(ivaPct>0);
+  cotItems=(r.items||[]).map(it=>({material_id:it.material_id||null,descripcion:it.descripcion||it.material_nombre||'',cantidad:parseFloat(it.cantidad)||1,unidad:it.unidad||it.material_unidad||'unidad',precio_unitario:parseFloat(it.precio_unitario)||0,iva_pct:ivaPct,tiene_iva:ivaPct>0}));
   cotAdic=[];
   renderItems();renderAdic();calcTotals();
+  cotFirmaGuardada=_firmaCot();
   ir('nueva-cot');irSubTab('cotizacion');
   // Update header title to indicate editing
   const eyebrow=document.querySelector('.nc-eyebrow');
@@ -825,6 +857,7 @@ async function guardarCot(){
   const clienteIdRaw=sGet('nc-cliente-id');
   const clienteId=clienteIdRaw?parseInt(clienteIdRaw):null;
   const body={titulo,descripcion:sGet('nc-descripcion').trim(),notas,descuento_pct:descPct,iva_pct:ivaPct,validez_dias:parseInt(sGet('nc-validez'))||30,items:todos,cliente_id:clienteId};
+  const firmaEnviada=_firmaCot();
   ['btn-guardar-top','btn-guardar-cot'].forEach(id=>setBL(id,true));
   let r;
   if(cotEditandoId){
@@ -835,6 +868,7 @@ async function guardarCot(){
   setBL('btn-guardar-top',false,'Guardar');
   setBL('btn-guardar-cot',false,'Guardar Cotizaci\u00f3n');
   if(isErr(r)){toast(r.msg,'err');return;}
+  cotFirmaGuardada=firmaEnviada;
   if(cotEditandoId){
     const i=cots.findIndex(c=>c.id===cotEditandoId);
     if(i>=0)cots[i]={...cots[i],...r,cliente_nombre:titulo};
@@ -4668,7 +4702,9 @@ async function editarCotCompartida(id){
   sSet('nc-notas',notasRaw.split('\n').filter(l=>!l.startsWith('Forma de pago:')).join('\n').trim());
   sSet('nc-descripcion',r.descripcion||'');
   sSet('nc-descuento',r.descuento_pct||0);
-  cotItems=(r.items||[]).map(it=>({material_id:it.material_id||null,descripcion:it.descripcion||it.material_nombre||'',cantidad:parseFloat(it.cantidad)||1,unidad:it.unidad||it.material_unidad||'unidad',precio_unitario:parseFloat(it.precio_unitario)||0,iva_pct:15,tiene_iva:true}));
+  const ivaPct=ivaPctGuardado(r);
+  setIvaGlobal(ivaPct>0);
+  cotItems=(r.items||[]).map(it=>({material_id:it.material_id||null,descripcion:it.descripcion||it.material_nombre||'',cantidad:parseFloat(it.cantidad)||1,unidad:it.unidad||it.material_unidad||'unidad',precio_unitario:parseFloat(it.precio_unitario)||0,iva_pct:ivaPct,tiene_iva:ivaPct>0}));
   cotAdic=[];
   renderItems();renderAdic();calcTotals();
   ir('nueva-cot');irSubTab('cotizacion');
