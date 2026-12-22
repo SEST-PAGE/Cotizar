@@ -618,24 +618,45 @@ function renderItems(){
       Sin materiales \u2014 ve a <strong style="color:var(--acc);cursor:pointer" onclick="irSubTab('base-mat')">Base de Materiales</strong> y presiona <strong>+ Agregar</strong>
     </div>`;refreshIcons();return;
   }
-  cont.innerHTML=cotItems.map((it,i)=>`
-    <div class="item-row">
-      <input class="item-inp" value="${esc(it.descripcion)}" placeholder="Descripción " onchange="cotItems[${i}].descripcion=this.value"/>
-      <input class="item-inp num-plain" type="number" value="${it.cantidad}" min="1" step="1" style="text-align:center" placeholder="Cant."
-        onchange="cotItems[${i}].cantidad=Math.max(1,parseInt(this.value,10)||1);renderItems();calcTotals()"/>
-      <select class="item-inp" onchange="cotItems[${i}].unidad=this.value">
-        ${UNIDADES.map(u=>`<option${u===it.unidad?' selected':''}>${u}</option>`).join('')}
-      </select>
-      <input class="item-inp num-plain" type="number" value="${it.precio_unitario}" min="0" step="0.01" style="text-align:right" placeholder="Precio"
-        onchange="cotItems[${i}].precio_unitario=Math.max(0,parseFloat(this.value)||0);renderItems();calcTotals()"/>
-      <select class="item-inp iva-sel" title="IVA"
-        onchange="var v=parseFloat(this.value);cotItems[${i}].iva_pct=v;cotItems[${i}].tiene_iva=v>0;renderItems();calcTotals()">
-        ${opcionesIvaHTML(it)}
-      </select>
-      ${totalFilaHTML(it)}
-      <button type="button" class="del-item" title="Quitar" onclick="cotItems.splice(${i},1);renderItems();calcTotals()"><i data-lucide="x" style="width:15px;height:15px"></i></button>
-    </div>`).join('');
+  cont.innerHTML=cotItems.map((it,i)=>filaItemHTML('cotItems',it,i)).join('');
   refreshIcons();
+}
+// Fila de la cotización. En pantallas anchas es una tabla; en el celular, una tarjeta con etiquetas (ver .if en style.css)
+function filaItemHTML(lista,it,i){
+  const adic=lista==='cotAdic',fila=`'${lista}',${i}`;
+  return`
+    <div class="${adic?'adic-row':'item-row'}">
+      <input class="item-inp item-desc" value="${esc(it.descripcion)}" placeholder="${adic?'Material o servicio adicional':'Descripción'}" aria-label="Descripción" onchange="${lista}[${i}].descripcion=this.value"/>
+      <div class="if"><span class="if-l">Cantidad</span><div class="if-c">
+        <button type="button" class="if-paso" aria-label="Quitar uno" onclick="pasoCantidad(${fila},-1,this)">−</button>
+        <input class="item-inp num-plain item-cant" type="number" inputmode="numeric" value="${it.cantidad}" min="1" step="1" placeholder="Cant." aria-label="Cantidad" onchange="cambiarItem(${fila},'cantidad',this)"/>
+        <button type="button" class="if-paso" aria-label="Agregar uno" onclick="pasoCantidad(${fila},1,this)">+</button>
+      </div></div>
+      <div class="if"><span class="if-l">Unidad</span><select class="item-inp item-uni" aria-label="Unidad" onchange="${lista}[${i}].unidad=this.value">
+        ${UNIDADES.map(u=>`<option${u===it.unidad?' selected':''}>${u}</option>`).join('')}
+      </select></div>
+      <div class="if"><span class="if-l">Precio unitario ($)</span><input class="item-inp num-plain item-prec" type="number" inputmode="decimal" value="${it.precio_unitario}" min="0" step="0.01" placeholder="${adic?'0':'Precio'}" aria-label="Precio unitario" onchange="cambiarItem(${fila},'precio_unitario',this)"/></div>
+      <div class="if"><span class="if-l">IVA</span><select class="item-inp iva-sel" title="IVA" aria-label="IVA" onchange="cambiarItem(${fila},'iva_pct',this)">
+        ${opcionesIvaHTML(it)}
+      </select></div>
+      ${totalFilaHTML(it)}
+      <button type="button" class="del-item" title="Quitar" aria-label="Quitar material" onclick="${lista}.splice(${i},1);${adic?'renderAdic':'renderItems'}();calcTotals()"><i data-lucide="x" style="width:15px;height:15px"></i></button>
+    </div>`;
+}
+// Actualiza solo la fila tocada: volver a dibujar la lista haría perder el toque en el campo siguiente
+function cambiarItem(lista,i,campo,el){
+  const it=(lista==='cotAdic'?cotAdic:cotItems)[i];if(!it)return;
+  if(campo==='cantidad')it.cantidad=Math.max(1,parseInt(el.value,10)||1);
+  else if(campo==='precio_unitario')it.precio_unitario=Math.max(0,parseFloat(el.value)||0);
+  else{it.iva_pct=parseFloat(el.value);it.tiene_iva=it.iva_pct>0;}
+  el.value=it[campo];
+  el.closest('.item-row,.adic-row').querySelector('.item-total').outerHTML=totalFilaHTML(it);
+  calcTotals();
+}
+function pasoCantidad(lista,i,paso,btn){
+  const inp=btn.parentElement.querySelector('.item-cant');
+  inp.value=(parseInt(inp.value,10)||1)+paso;
+  cambiarItem(lista,i,'cantidad',inp);
 }
 
 /* Items adicionales */
@@ -645,23 +666,7 @@ function agregarAdicional(){
 }
 function renderAdic(){
   const cont=document.getElementById('nc-adic-list');if(!cont)return;
-  cont.innerHTML=cotAdic.map((it,i)=>`
-    <div class="adic-row">
-      <input class="item-inp" value="${esc(it.descripcion)}" placeholder="Material o servicio adicional" onchange="cotAdic[${i}].descripcion=this.value"/>
-      <input class="item-inp num-plain" type="number" value="${it.cantidad}" min="1" step="1" style="text-align:center"
-        onchange="cotAdic[${i}].cantidad=Math.max(1,parseInt(this.value,10)||1);renderAdic();calcTotals()"/>
-      <select class="item-inp" onchange="cotAdic[${i}].unidad=this.value">
-        ${UNIDADES.map(u=>`<option${u===it.unidad?' selected':''}>${u}</option>`).join('')}
-      </select>
-      <input class="item-inp num-plain" type="number" value="${it.precio_unitario}" min="0" step="0.01" style="text-align:right" placeholder="0"
-        onchange="cotAdic[${i}].precio_unitario=Math.max(0,parseFloat(this.value)||0);renderAdic();calcTotals()"/>
-      <select class="item-inp iva-sel" title="IVA"
-        onchange="var v=parseFloat(this.value);cotAdic[${i}].iva_pct=v;cotAdic[${i}].tiene_iva=v>0;renderAdic();calcTotals()">
-        ${opcionesIvaHTML(it)}
-      </select>
-      ${totalFilaHTML(it)}
-      <button type="button" class="del-item" title="Quitar" onclick="cotAdic.splice(${i},1);renderAdic();calcTotals()"><i data-lucide="x" style="width:15px;height:15px"></i></button>
-    </div>`).join('');
+  cont.innerHTML=cotAdic.map((it,i)=>filaItemHTML('cotAdic',it,i)).join('');
   refreshIcons();
 }
 

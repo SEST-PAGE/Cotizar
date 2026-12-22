@@ -660,62 +660,6 @@ mark{background:rgba(245,200,0,.2);color:var(--t1);border-radius:2px;padding:0 1
   .g3{grid-template-columns:1fr 1fr}
   .icols{display:none!important}
 
-  /* ── item-row / adic-row: tarjeta 2 columnas ──
-     Estructura real del JS:
-     :nth-child(1) input  → descripción
-     :nth-child(2) input  → cantidad
-     :nth-child(3) select → unidad
-     :nth-child(4) input  → precio
-     :nth-child(5) select → IVA
-     .item-total   div    → subtotal
-     .del-item     button → eliminar
-  */
-  .item-row,
-  .adic-row{
-    display:grid!important;
-    grid-template-columns:1fr 1fr!important;
-    gap:6px!important;
-    padding:10px!important;
-    /* Resetear el grid de 7 columnas del desktop */
-    grid-template-areas:none!important;
-  }
-
-  /* Descripción: fila completa */
-  .item-row > :nth-child(1),
-  .adic-row > :nth-child(1){
-    grid-column:1 / -1!important;
-  }
-
-  /* Cantidad [col 1] + Unidad [col 2] — flujo auto */
-  .item-row > :nth-child(2),
-  .adic-row > :nth-child(2){
-    /* col 1 de la siguiente fila */
-  }
-  .item-row > :nth-child(3),
-  .adic-row > :nth-child(3){
-    /* col 2 */
-  }
-
-  /* Precio [col 1] + IVA [col 2] — flujo auto */
-  /* (no necesitan regla extra, el auto-flow los coloca bien) */
-
-  /* Subtotal: col 1 con display flex */
-  .item-row > .item-total,
-  .adic-row > .item-total{
-    display:flex!important;
-    align-items:center!important;
-    font-size:14px!important;
-    font-weight:700!important;
-    padding:2px 0!important;
-  }
-
-  /* Botón eliminar: col 2, alineado a la derecha */
-  .item-row > .del-item,
-  .adic-row > .del-item{
-    justify-self:end!important;
-    align-self:center!important;
-  }
-
   table{display:inline-table;overflow-x:auto}
   .modal-bg{padding:8px}
   .modal,.modal-xl{max-width:100%}
@@ -749,8 +693,6 @@ mark{background:rgba(245,200,0,.2);color:var(--t1);border-radius:2px;padding:0 1
   .nc-card-body{padding:10px}
   .nc-card-head{padding:10px 12px}
   .cot-tabs{padding:3px}
-  .item-row,.adic-row{padding:8px!important}
-  /* Mantiene la grilla 2 col heredada del 768px */
   .nc-header-actions,.nc-header > div:last-child{grid-template-columns:1fr}
 
   /* Calculadora: 1 col todo */
@@ -774,57 +716,6 @@ mark{background:rgba(245,200,0,.2);color:var(--t1);border-radius:2px;padding:0 1
   /* Grids cliente: todo 1 col */
   .g5{grid-template-columns:1fr!important}
   .g3{grid-template-columns:1fr!important}
-
-  /* item-row / adic-row: 1 sola columna a 420px */
-  .item-row,
-  .adic-row{
-    display:grid!important;
-    grid-template-columns:1fr!important;
-    gap:5px!important;
-    padding:10px!important;
-  }
-
-  /* Descripción ya es full-width (hereda), sin cambio extra */
-
-  /* Cantidad y Unidad se apilan (1 col) */
-  .item-row > :nth-child(2),
-  .adic-row > :nth-child(2),
-  .item-row > :nth-child(3),
-  .adic-row > :nth-child(3),
-  .item-row > :nth-child(4),
-  .adic-row > :nth-child(4),
-  .item-row > :nth-child(5),
-  .adic-row > :nth-child(5){
-    grid-column:1 / -1!important;
-  }
-
-  /* Subtotal con etiqueta */
-  .item-row > .item-total,
-  .adic-row > .item-total{
-    grid-column:1 / -1!important;
-    justify-content:space-between!important;
-    font-size:13px!important;
-    padding:6px 0 2px!important;
-    border-top:1px solid var(--bd)!important;
-    margin-top:2px!important;
-  }
-  .item-row > .item-total::before,
-  .adic-row > .item-total::before{
-    content:"Con IVA:";
-    font-size:11px;
-    color:var(--t3);
-    font-weight:500;
-    font-family:'JetBrains Mono',monospace;
-  }
-
-  /* Botón eliminar: a la derecha, sobre el total */
-  .item-row > .del-item,
-  .adic-row > .del-item{
-    grid-column:1 / -1!important;
-    justify-self:end!important;
-    order:-1; /* sube arriba de la tarjeta */
-    margin-bottom:-2px;
-  }
 
   /* nc-header: botones en columna */
   .nc-header{gap:6px}
@@ -879,8 +770,6 @@ mark{background:rgba(245,200,0,.2);color:var(--t1);border-radius:2px;padding:0 1
 
   .cot-tab{padding:7px 10px;font-size:10px}
 
-  .item-row,.adic-row{padding:8px!important;gap:4px!important}
-  .item-inp{font-size:12px;padding:5px 6px}
 
   .btn{padding:6px 8px;font-size:11px}
 
@@ -896,6 +785,71 @@ mark{background:rgba(245,200,0,.2);color:var(--t1);border-radius:2px;padding:0 1
 
 @keyframes slideIn{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:translateY(0)}}
 .item-row,.adic-row{animation:slideIn .25s ease-out}
+
+/* ═══════════ FILAS DE LA COTIZACIÓN ═══════════
+   Pantalla ancha: .if desaparece y sus campos caen en la grilla de 7 columnas.
+   Celular (≤768px): tarjeta con etiquetas, campos de 44px y total al pie. */
+.if,.if-c{display:contents}
+.if-l,.if-paso{display:none}
+.item-cant{text-align:center}
+.item-prec{text-align:right}
+
+@media(max-width:768px){
+  .item-row,.adic-row{
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+    gap:12px 10px;padding:12px;margin-bottom:12px;border-radius:14px;
+    animation:none; /* no repetir la entrada en cada cambio */
+  }
+  /* Nombre + quitar */
+  .item-row > .item-desc,.adic-row > .item-desc{
+    grid-column:1 / -1;grid-row:1;
+    width:calc(100% - 50px);height:44px;padding:0 8px 0 2px;
+    font-size:16px;font-weight:600;border-radius:0;
+    border-bottom:1px solid var(--bd2);text-overflow:ellipsis;
+  }
+  .item-row > .item-desc:focus,.adic-row > .item-desc:focus{background:transparent;border-color:transparent transparent var(--acc)}
+  .item-row > .del-item,.adic-row > .del-item{
+    grid-column:2;grid-row:1;justify-self:end;
+    width:44px;height:44px;border-radius:10px;
+    color:var(--err);background:rgba(239,68,68,.1);
+  }
+  /* Campo con etiqueta */
+  .if{display:flex;flex-direction:column;gap:5px;min-width:0}
+  .if-l{display:block;font-size:12px;font-weight:500;color:var(--t2);padding-left:2px}
+  .if .item-inp,.if select.iva-sel.item-inp{
+    height:44px;font-size:16px;font-weight:600;text-align:left;text-align-last:left;
+    padding:0 12px;background-color:var(--s3);border:1px solid var(--bd2);border-radius:10px;
+  }
+  .if select.iva-sel.item-inp{padding-right:28px;background-position:right 10px center}
+  .if .item-inp:focus{border-color:var(--acc);box-shadow:0 0 0 3px rgba(245,200,0,.15)}
+  /* Cantidad con − y + */
+  .if-c{display:flex;height:44px;background:var(--s3);border:1px solid var(--bd2);border-radius:10px;overflow:hidden}
+  .if-c:focus-within{border-color:var(--acc);box-shadow:0 0 0 3px rgba(245,200,0,.15)}
+  .if .if-c .item-inp{flex:1;min-width:0;height:100%;padding:0;text-align:center;text-align-last:center;border:0;border-radius:0;background:transparent;box-shadow:none}
+  .if-paso{
+    display:flex;align-items:center;justify-content:center;flex:0 0 44px;
+    background:transparent;border:0;color:var(--acc);font-size:22px;line-height:1;cursor:pointer;
+    touch-action:manipulation;-webkit-tap-highlight-color:transparent;
+  }
+  .if-paso:active{background:rgba(245,200,0,.15)}
+  /* Total al pie */
+  .item-row > .item-total,.adic-row > .item-total{
+    grid-column:1 / -1;display:flex;align-items:center;justify-content:space-between;
+    padding:10px 2px 0;border-top:1px solid var(--bd);font-size:18px;color:var(--acc);
+  }
+  .item-total::before{content:"Total con IVA";font-family:'Inter',sans-serif;font-size:13px;font-weight:500;color:var(--t2)}
+  .item-total > div > div{font-size:12px!important;color:var(--t2)!important}
+
+  /* Las columnas pueden encogerse: sin esto, entre 421 y 520px la página se sale de la pantalla */
+  .nc-layout > *{min-width:0}
+  .g5 > *,.g3 > *{min-width:0}
+  .g5 input,.g3 input{min-width:0;width:100%}
+
+  /* Interruptor de IVA y "Agregar del catálogo", lado a lado */
+  #sec-nueva-cot .nc-card-head > .nc-mat-tools:last-child{display:grid!important;grid-template-columns:auto minmax(0,1fr)}
+  #sec-nueva-cot .nc-mat-tools > *{height:44px;justify-content:center;border-radius:10px!important;font-size:13px}
+  #sec-nueva-cot .nc-mat-tools > div{padding:0 14px!important}
+}
 
 /* ═══════════ KPI DASHBOARD ═══════════ */
 .dash-kpi-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px}
