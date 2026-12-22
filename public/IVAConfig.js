@@ -48,13 +48,14 @@ function opcionesIvaHTML(it){
   const ops=IVA_OPCIONES.includes(p)?IVA_OPCIONES:[...IVA_OPCIONES,p].sort((a,b)=>a-b);
   return ops.map(o=>`<option value="${o}"${p===o?' selected':''}>${o===0?'No':o+'%'}</option>`).join('');
 }
-// Tasa de IVA con la que se guardó una cotización (los ítems no guardan la suya).
-// Sin monto que gravar la tasa guardada no significa nada: se usa la predeterminada.
-function ivaPctGuardado(c){
-  const p=parseFloat(c.iva_pct);
-  const net=(parseFloat(c.subtotal)||0)-(parseFloat(c.descuento_valor)||0);
-  return p>=0&&net>0?p:15;
+// Tasa de IVA de un ítem guardado. Las cotizaciones anteriores a este campo no la tienen (null):
+// se usa la general de la cotización, que si mezclaba tasas es un promedio.
+function ivaPctItem(it,c){
+  const p=parseFloat(it.iva_pct);
+  return p>=0?p:(parseFloat(c.iva_pct)||0);
 }
+// — : cotización antigua con IVA mixto, de la que solo se guardó el promedio
+function textoIvaItem(p){return p<=0?'No':IVA_OPCIONES.includes(p)?p+'%':'—';}
 function ivaValorDesdeLineas(todos,descPct){
   const d=Math.max(0,Math.min(100,parseFloat(descPct)||0))/100;
   return todos.reduce((sum,it)=>{
@@ -72,9 +73,11 @@ function totalesCot(todos,descPct){
   const sub=round2(todos.reduce((s,i)=>s+round2(round2(i.cantidad)*round2(i.precio_unitario)),0));
   const dv=round2(sub*(d/100));
   const net=sub-dv;
-  const ivaLineas=ivaValorDesdeLineas(todos,d);
-  const ivaPct=net>0.001?Math.round((ivaLineas/net)*1000)/10:0;
-  const ivaVal=round2(net*(ivaPct/100));
+  // Misma tasa en todos los ítems, o promedio ponderado por subtotal
+  const tasas=[...new Set(todos.map(normalizarIvaPct))];
+  const tasa=tasas.length===1?tasas[0]:sub>0?todos.reduce((s,i)=>s+round2(round2(i.cantidad)*round2(i.precio_unitario))*normalizarIvaPct(i),0)/sub:0;
+  const ivaPct=round2(tasa);
+  const ivaVal=round2(net*(tasa/100));
   return{sub,dv,net,ivaPct,ivaVal,total:round2(net+ivaVal)};
 }
 // Fecha local AAAA-MM-DD (toISOString da la fecha UTC: en Ecuador, de noche, es el día siguiente)
@@ -91,6 +94,11 @@ function textoResumenIva(todos,descPct,ivaVal,net){
     return `IVA (${eff}% efectivo)`;
   }
   return 'IVA aplicado';
+}
+
+function textoIvaGuardada(c){
+  const items=(c.items||[]).map(it=>({iva_pct:ivaPctItem(it,c)}));
+  return textoResumenIva(items,0,parseFloat(c.iva_valor)||0,(parseFloat(c.subtotal)||0)-(parseFloat(c.descuento_valor)||0));
 }
 
 (function init(){
@@ -376,16 +384,17 @@ function cotDetailHTML(c){
       <div style="margin-top:8px"><span class="badge b-${esc(c.estado)}">${esc(c.estado)}</span></div>
     </div>
   </div>
-  <div style="overflow-x:auto;margin-bottom:16px"><table><thead><tr><th>#</th><th>Descripci\u00f3n</th><th>Cant.</th><th>Unidad</th><th>P. Unit.</th><th>Subtotal</th></tr></thead>
+  <div style="overflow-x:auto;margin-bottom:16px"><table><thead><tr><th>#</th><th>Descripci\u00f3n</th><th>Cant.</th><th>Unidad</th><th>P. Unit.</th><th>IVA</th><th>Subtotal</th></tr></thead>
   <tbody>${items.map((it,i)=>`<tr><td style="color:var(--t3);font-size:12px">${i+1}</td><td>${esc(it.descripcion||it.material_nombre||'\u2014')}</td>
     <td style="text-align:center;font-family:'DM Mono',monospace">${parseFloat(it.cantidad).toFixed(2)}</td>
     <td style="color:var(--t3)">${esc(it.unidad||it.material_unidad||'\u2014')}</td>
     <td style="font-family:'DM Mono',monospace">$${parseFloat(it.precio_unitario).toFixed(2)}</td>
+    <td style="text-align:center;color:var(--t2)">${textoIvaItem(ivaPctItem(it,c))}</td>
     <td style="font-family:'DM Mono',monospace;font-weight:700">$${parseFloat(it.subtotal).toFixed(2)}</td></tr>`).join('')}</tbody></table></div>
   <div style="display:flex;justify-content:flex-end"><div style="min-width:240px">
     <div style="display:flex;justify-content:space-between;padding:4px 0;color:var(--t2)"><span>Subtotal</span><span style="font-family:'DM Mono',monospace">$${parseFloat(c.subtotal||0).toFixed(2)}</span></div>
     ${parseFloat(c.descuento_valor||0)>0?`<div style="display:flex;justify-content:space-between;padding:4px 0;color:var(--ok)"><span>Descuento (${c.descuento_pct}%)</span><span>-$${parseFloat(c.descuento_valor).toFixed(2)}</span></div>`:''}
-    <div style="display:flex;justify-content:space-between;padding:4px 0;color:var(--t2)"><span>IVA (${c.iva_pct}%)</span><span style="font-family:'DM Mono',monospace">$${parseFloat(c.iva_valor||0).toFixed(2)}</span></div>
+    <div style="display:flex;justify-content:space-between;padding:4px 0;color:var(--t2)"><span>${textoIvaGuardada(c)}</span><span style="font-family:'DM Mono',monospace">$${parseFloat(c.iva_valor||0).toFixed(2)}</span></div>
     <div style="display:flex;justify-content:space-between;padding:10px 0 4px;border-top:1px solid var(--bd);margin-top:6px;font-size:17px;font-weight:700;color:var(--acc)"><span>TOTAL</span><span style="font-family:'DM Mono',monospace">$${parseFloat(c.total||0).toFixed(2)}</span></div>
   </div></div>
   ${c.notas?`<div style="margin-top:14px;padding:12px;background:var(--s2);border-radius:8px;font-size:12px;color:var(--t2)"><strong>Notas:</strong> ${esc(c.notas)}</div>`:''}`;
@@ -743,9 +752,8 @@ async function prepEditarCot(id){
   sSet('nc-notas',notasRaw.split('\n').filter(l=>!l.startsWith('Forma de pago:')).join('\n').trim());
   sSet('nc-descripcion',r.descripcion||'');
   sSet('nc-descuento',r.descuento_pct||0);
-  const ivaPct=ivaPctGuardado(r);
-  setIvaGlobal(ivaPct>0);
-  cotItems=(r.items||[]).map(it=>({material_id:it.material_id||null,descripcion:it.descripcion||it.material_nombre||'',cantidad:parseFloat(it.cantidad)||1,unidad:it.unidad||it.material_unidad||'unidad',precio_unitario:parseFloat(it.precio_unitario)||0,iva_pct:ivaPct,tiene_iva:ivaPct>0}));
+  setIvaGlobal(!(r.items||[]).length||r.items.some(it=>ivaPctItem(it,r)>0));
+  cotItems=(r.items||[]).map(it=>({material_id:it.material_id||null,descripcion:it.descripcion||it.material_nombre||'',cantidad:parseFloat(it.cantidad)||1,unidad:it.unidad||it.material_unidad||'unidad',precio_unitario:parseFloat(it.precio_unitario)||0,iva_pct:ivaPctItem(it,r),tiene_iva:ivaPctItem(it,r)>0}));
   cotAdic=[];
   renderItems();renderAdic();calcTotals();
   cotFirmaGuardada=_firmaCot();
@@ -950,7 +958,7 @@ function construirModeloPdfGuardada(c){
     cant:parseFloat(it.cantidad)||0,
     unidad:it.unidad||it.material_unidad||'\u2014',
     pUnit:parseFloat(it.precio_unitario)||0,
-    ivaPct:parseFloat(c.iva_pct)||0,
+    ivaPct:ivaPctItem(it,c),
     sub:parseFloat(it.subtotal)||0
   }));
   const fechaFmt=new Date(c.creado_en).toLocaleDateString('es-EC',{day:'2-digit',month:'long',year:'numeric'});
@@ -974,7 +982,7 @@ function construirModeloPdfGuardada(c){
     descuentoPct:parseFloat(c.descuento_pct)||0,
     descuentoValor:parseFloat(c.descuento_valor)||0,
     ivaValor:parseFloat(c.iva_valor)||0,
-    ivaSumarioText:`IVA (${Number(c.iva_pct||0)}% aplicado)`,
+    ivaSumarioText:textoIvaGuardada(c),
     total:parseFloat(c.total)||0,
     formaPago:'',
     notas:(c.notas||'').trim()
@@ -1500,8 +1508,7 @@ async function generarPdfCotizacion(cot) {
     it.cant.toString(),
     it.unidad,
     formatMoney(it.pUnit),
-    // Con IVA mixto solo se conoce la tasa promedio, no la de cada ítem
-    it.ivaPct <= 0 ? 'No' : IVA_OPCIONES.includes(it.ivaPct) ? it.ivaPct + '%' : '—',
+    textoIvaItem(it.ivaPct),
     formatMoney(it.sub)
   ]);
   const tableHeaders = [['#', 'Descripción', 'Cant.', 'Unidad', 'P. unit.', 'IVA %', 'Subtotal']];
@@ -4351,9 +4358,8 @@ async function editarCotCompartida(id){
   sSet('nc-notas',notasRaw.split('\n').filter(l=>!l.startsWith('Forma de pago:')).join('\n').trim());
   sSet('nc-descripcion',r.descripcion||'');
   sSet('nc-descuento',r.descuento_pct||0);
-  const ivaPct=ivaPctGuardado(r);
-  setIvaGlobal(ivaPct>0);
-  cotItems=(r.items||[]).map(it=>({material_id:it.material_id||null,descripcion:it.descripcion||it.material_nombre||'',cantidad:parseFloat(it.cantidad)||1,unidad:it.unidad||it.material_unidad||'unidad',precio_unitario:parseFloat(it.precio_unitario)||0,iva_pct:ivaPct,tiene_iva:ivaPct>0}));
+  setIvaGlobal(!(r.items||[]).length||r.items.some(it=>ivaPctItem(it,r)>0));
+  cotItems=(r.items||[]).map(it=>({material_id:it.material_id||null,descripcion:it.descripcion||it.material_nombre||'',cantidad:parseFloat(it.cantidad)||1,unidad:it.unidad||it.material_unidad||'unidad',precio_unitario:parseFloat(it.precio_unitario)||0,iva_pct:ivaPctItem(it,r),tiene_iva:ivaPctItem(it,r)>0}));
   cotAdic=[];
   renderItems();renderAdic();calcTotals();
   ir('nueva-cot');irSubTab('cotizacion');

@@ -5422,6 +5422,8 @@ function ensureSchema(sql) {
         sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS modulos_config JSONB DEFAULT '{"notas":true,"calculadora":true,"cotizaciones":true}'::jsonb`,
         // Se incrementa al cambiar la contraseña → invalida los tokens anteriores
         sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS token_version INTEGER DEFAULT 0`,
+        // IVA de cada ítem. NULL = cotización anterior a este campo: vale la tasa general de la cotización
+        sql`ALTER TABLE cotizacion_items ADD COLUMN IF NOT EXISTS iva_pct DECIMAL(5,2)`,
         sql`ALTER TABLE notes ADD COLUMN IF NOT EXISTS meta JSONB DEFAULT '{}'::jsonb`,
         sql`CREATE TABLE IF NOT EXISTS electrical_projects (
               id SERIAL PRIMARY KEY, user_id INTEGER, nombre TEXT NOT NULL, cliente TEXT, ubicacion TEXT,

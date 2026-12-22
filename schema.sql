@@ -88,6 +88,7 @@ CREATE TABLE IF NOT EXISTS cotizacion_items (
   unidad VARCHAR(20) DEFAULT 'unidad',
   precio_unitario DECIMAL(10,2) NOT NULL,
   descuento_pct DECIMAL(5,2) DEFAULT 0,
+  iva_pct DECIMAL(5,2),
   subtotal DECIMAL(10,2) GENERATED ALWAYS AS (
     ROUND((cantidad * precio_unitario * (1 - descuento_pct/100))::numeric, 2)
   ) STORED
