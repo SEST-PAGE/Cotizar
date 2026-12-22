@@ -13,7 +13,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600;9..40,700&family=DM+Mono:wght@400;500&display=swap"
     rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=1.1.0" />
+  <link rel="stylesheet" href="style.css?v=1.1.1" />
   <script src="/vendor/lucide-0.460.0.min.js"></script>
   <script src="/vendor/html2pdf-0.10.1.bundle.min.js"></script>
   <script src="/vendor/jspdf-2.5.1.umd.min.js"></script>
@@ -1217,497 +1217,80 @@
           </div>
         </div>
 
-        <!-- ══════════ TAB 2: BALANCE DE CARGAS ══════════ -->
+        <!-- ══════════ TAB 2: CUADRO DE CARGAS Y BALANCE DE FASES (BalanceCargas.js) ══════════ -->
         <div id="calctab-cargas" data-calctab="cargas" style="display: none">
-          <div class="card" style="margin-bottom: 16px" id="bc-main-card">
-            <!-- HEADER -->
-            <div class="card-head" style="flex-wrap: wrap; gap: 12px">
-              <div class="card-title" style="display: flex; align-items: center; gap: 8px">
-                <i data-lucide="layout-dashboard" style="
-                      width: 18px;
-                      height: 18px;
-                      stroke-width: 2;
-                      color: var(--acc);
-                    "></i>
-                Balance de Cargas — Tablero El&#233;ctrico
-              </div>
-              <div style="
-                    display: flex;
-                    align-items: center;
-                    gap: 8px;
-                    flex-wrap: wrap;
-                  ">
-                <div id="bc-project-badge" class="bc-project-badge" onclick="abrirModalBalances()"
-                  title="Proyectos guardados">
-                  <i data-lucide="folder-open" style="width: 13px; height: 13px"></i>
-                  <span id="bc-project-name-lbl">Sin proyecto</span>
-                </div>
-                <button type="button" class="btn btn-acc" onclick="agregarCarga()"
-                  style="height: 34px; white-space: nowrap">
-                  <i data-lucide="plus" style="width: 15px; height: 15px"></i>
-                  Agregar carga
-                </button>
-              </div>
+          <div class="bal-cab">
+            <div>
+              <h2>Cuadro de cargas y balance de fases</h2>
+              <p>Monofásico a 3 hilos, 120/240 V · NEC-SB-IE · <span id="bal-estado">Proyecto nuevo</span></p>
             </div>
-
-            <!-- MODO DE CÁLCULO: Residencial (NEC-SB-IE) / Comercial-Industrial (EEQ) -->
-            <div style="padding: 12px 16px; border-bottom: 1px solid var(--bd)">
-              <label class="pf-label" style="margin-bottom: 6px; display: block"><i data-lucide="layers"
-                  style="width: 11px; height: 11px"></i> Modo de cálculo</label>
-              <div class="calc-radio-group" id="bc-modo-grp" style="height: 34px; width: fit-content">
-                <button type="button" class="calc-radio-btn on" data-bcmodo="residencial"
-                  onclick="setBcModo('residencial')">
-                  <i data-lucide="home" style="width: 12px; height: 12px"></i>
-                  Residencial (NEC-SB-IE)
-                </button>
-                <button type="button" class="calc-radio-btn" data-bcmodo="comercial" onclick="setBcModo('comercial')">
-                  <i data-lucide="building-2" style="width: 12px; height: 12px"></i>
-                  Comercial / Industrial (EEQ)
-                </button>
-              </div>
-            </div>
-
-            <!-- CONFIGURACI&#211;N GLOBAL DEL TABLERO -->
-            <div class="bc-enhanced-header">
-              <div class="bc-config-field">
-                <label class="pf-label"><i data-lucide="zap" style="width: 11px; height: 11px"></i>
-                  Sistema / Voltaje</label>
-                <div class="calc-radio-group" id="bc-sistema-grp" style="height: 34px">
-                  <button type="button" class="calc-radio-btn" data-bcsys="120/240" onclick="setBcSistema('120/240')">
-                    <i data-lucide="home" style="width: 11px; height: 11px"></i>
-                    120/240V
-                  </button>
-                  <button type="button" class="calc-radio-btn on" data-bcsys="120" onclick="setBcSistema('120')">
-                    <i data-lucide="plug" style="width: 11px; height: 11px"></i>
-                    120V
-                  </button>
-                  <button type="button" class="calc-radio-btn" data-bcsys="220" onclick="setBcSistema('220')">
-                    <i data-lucide="zap" style="width: 11px; height: 11px"></i>
-                    220V
-                  </button>
-                  <button type="button" class="calc-radio-btn" data-bcsys="380" onclick="setBcSistema('380')">
-                    <i data-lucide="activity" style="width: 11px; height: 11px"></i>
-                    380V 3F
-                  </button>
-                </div>
-              </div>
-              <div class="bc-config-field">
-                <label class="pf-label"><i data-lucide="building" style="width: 11px; height: 11px"></i>
-                  Nombre del proyecto</label>
-                <input class="pf-inp" id="bc-proyecto-nombre" placeholder="Ej: Tablero Residencial Casa 1"
-                  style="width: 100%" />
-              </div>
-              <div class="bc-config-field">
-                <label class="pf-label"><i data-lucide="user" style="width: 11px; height: 11px"></i>
-                  Cliente / Propietario</label>
-                <input class="pf-inp" id="bc-proyecto-cliente" placeholder="Nombre del cliente" style="width: 100%" />
-              </div>
-              <div class="bc-config-field">
-                <label class="pf-label"><i data-lucide="map-pin" style="width: 11px; height: 11px"></i>
-                  Ubicaci&#243;n / Direcci&#243;n</label>
-                <input class="pf-inp" id="bc-proyecto-ubicacion" placeholder="Direcci&#243;n de la instalaci&#243;n"
-                  style="width: 100%" />
-              </div>
-              <div class="bc-config-field">
-                <label class="pf-label"><i data-lucide="cpu" style="width: 11px; height: 11px"></i>
-                  Tipo de tablero</label>
-                <select class="pf-inp" id="bc-tipo-tablero">
-                  <option value="residencial">Residencial</option>
-                  <option value="comercial">Comercial</option>
-                  <option value="industrial">Industrial</option>
-                  <option value="mixto">Mixto</option>
-                </select>
-              </div>
-              <div class="bc-config-field">
-                <label class="pf-label"><i data-lucide="thermometer" style="width: 11px; height: 11px"></i>
-                  Temperatura ambiente</label>
-                <select class="pf-inp" id="bc-temperatura-global">
-                  <option value="1.0" selected>
-                    &#8804;30&#176;C &#8212; Factor 1.00 (Sierra)
-                  </option>
-                  <option value="0.91">
-                    31&#8211;35&#176;C &#8212; Factor 0.91 (Costa)
-                  </option>
-                  <option value="0.82">
-                    36&#8211;40&#176;C &#8212; Factor 0.82 (Oriente)
-                  </option>
-                  <option value="0.71">
-                    41&#8211;45&#176;C &#8212; Factor 0.71
-                  </option>
-                </select>
-              </div>
-            </div>
-
-            <!-- ═══ MODO A: RESIDENCIAL (NEC-SB-IE) — Clasificación de vivienda ═══ -->
-            <div id="bc-modo-residencial-panel" style="padding: 16px; border-bottom: 1px solid var(--bd)">
-              <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
-                <i data-lucide="home" style="width:16px;height:16px;color:var(--acc)"></i>
-                <div style="font-weight:700;font-size:13px;color:var(--t1)">1. Clasificación de la vivienda y demanda de diseño</div>
-              </div>
-              <div id="bc-vivienda-form"></div>
-            </div>
-
-            <!-- ═══ MODO B: COMERCIAL / INDUSTRIAL (EEQ) — Planilla de demandas de diseño ═══ -->
-            <div id="bc-modo-comercial-panel" style="border-bottom: 1px solid var(--bd); display:none">
-              <div style="display:flex;align-items:center;gap:8px;padding:16px 16px 10px">
-                <i data-lucide="building-2" style="width:16px;height:16px;color:var(--acc)"></i>
-                <div style="font-weight:700;font-size:13px;color:var(--t1)">Estudio de cargas — Tableros y subtableros (EEQ)</div>
-              </div>
-
-              <!-- SUB-PESTAÑAS: solo una sección visible a la vez -->
-              <div style="padding: 0 16px 12px; display:flex; gap:6px; flex-wrap:wrap">
-                <div class="calc-radio-group" id="bc-com-tabs" style="height:34px">
-                  <button type="button" class="calc-radio-btn on" data-comtab="demanda" onclick="setBcComTab('demanda')">
-                    <i data-lucide="clipboard-list" style="width:12px;height:12px"></i> Demanda de Diseño
-                  </button>
-                  <button type="button" class="calc-radio-btn" data-comtab="subtableros" onclick="setBcComTab('subtableros')">
-                    <i data-lucide="layout-grid" style="width:12px;height:12px"></i> Subtableros
-                  </button>
-                  <button type="button" class="calc-radio-btn" data-comtab="principal" onclick="setBcComTab('principal')">
-                    <i data-lucide="server" style="width:12px;height:12px"></i> Tablero Principal
-                  </button>
-                  <button type="button" class="calc-radio-btn" data-comtab="trafo" onclick="setBcComTab('trafo')">
-                    <i data-lucide="zap" style="width:12px;height:12px"></i> Valor Trafo
-                  </button>
-                  <button type="button" class="calc-radio-btn" data-comtab="caida" onclick="setBcComTab('caida')">
-                    <i data-lucide="trending-down" style="width:12px;height:12px"></i> Caída de Tensión
-                  </button>
-                </div>
-              </div>
-
-              <!-- 1. DEMANDA DE DISEÑO -->
-              <div id="bc-com-demanda" style="padding: 0 16px 16px">
-                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:12px">
-                  <div class="bc-config-field">
-                    <label class="pf-label">Usuario tipo</label>
-                    <input class="pf-inp" id="bc-usuario-tipo" placeholder="Ej: Industrial BT. Dem Horaria Diferenciada" style="width:100%"/>
-                  </div>
-                  <div class="bc-config-field">
-                    <label class="pf-label">Tipo de usuario</label>
-                    <select class="pf-inp" id="bc-tipo-usuario" style="width:100%">
-                      <option value="A">A</option><option value="B">B</option><option value="C">C</option>
-                    </select>
-                  </div>
-                </div>
-                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;flex-wrap:wrap;gap:8px">
-                  <span style="font-size:11px;color:var(--t3)">Aparatos eléctricos y de alumbrado</span>
-                  <button type="button" class="bc-preset-btn" onclick="agregarAparato()">
-                    <i data-lucide="plus" style="width:12px;height:12px"></i><span>Agregar aparato</span>
-                  </button>
-                </div>
-                <div class="tbl-wrap">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Descripción</th><th>Cant.</th><th>Pn (W)</th><th>FFUn (%)</th>
-                        <th>CIR (W)</th><th>FSn (%)</th><th>DMU (W)</th><th>Horas/día</th><th>Energía</th><th></th>
-                      </tr>
-                    </thead>
-                    <tbody id="tbody-aparatos"></tbody>
-                  </table>
-                </div>
-                <div style="margin-top:14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px">
-                  <div class="bc-config-field">
-                    <label class="pf-label">Factor de Potencia (FP)</label>
-                    <input class="pf-inp" id="bc-fp" type="number" step="0.01" min="0.01" max="1" value="0.85"
-                      oninput="renderPlanillaTotales()" style="width:100%"/>
-                  </div>
-                  <div class="bc-config-field">
-                    <label class="pf-label">N° de usuarios / abonados (N)</label>
-                    <input class="pf-inp" id="bc-nusuarios" type="number" min="1" value="1"
-                      oninput="renderPlanillaTotales()" style="width:100%"/>
-                  </div>
-                  <div class="bc-config-field">
-                    <label class="pf-label">Factor de diversidad</label>
-                    <input class="pf-inp" id="bc-fdiv" type="number" step="0.01" min="0.01" value="1"
-                      oninput="renderPlanillaTotales()" style="width:100%"/>
-                  </div>
-                </div>
-                <div id="bc-planilla-totales" style="margin-top:12px"></div>
-              </div>
-
-              <!-- 2. SUBTABLEROS (N configurables) -->
-              <div id="bc-com-subtableros" style="padding: 0 16px 16px; display:none">
-                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;flex-wrap:wrap;gap:8px">
-                  <span style="font-size:11px;color:var(--t3)">Subtableros de distribución del proyecto</span>
-                  <button type="button" class="bc-preset-btn" onclick="addSubtablero()">
-                    <i data-lucide="plus" style="width:12px;height:12px"></i><span>Agregar subtablero</span>
-                  </button>
-                </div>
-                <div id="bc-subtablero-selector" style="margin-bottom:12px"></div>
-                <div id="bc-subtablero-detalle"></div>
-              </div>
-
-              <!-- 3. TABLERO PRINCIPAL -->
-              <div id="bc-com-principal" style="padding: 0 16px 16px; display:none">
-                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:12px">
-                  <div class="bc-config-field">
-                    <label class="pf-label">N° de fases</label>
-                    <select class="pf-inp" id="bc-tp-fases" onchange="bcTableroPrincipal.fases=parseInt(this.value);renderTableroPrincipal()" style="width:100%">
-                      <option value="1">Monofásico</option><option value="2">Bifásico</option><option value="3" selected>Trifásico</option>
-                    </select>
-                  </div>
-                  <div class="bc-config-field">
-                    <label class="pf-label">Espacios del tablero</label>
-                    <input class="pf-inp" type="number" min="1" value="6"
-                      oninput="bcTableroPrincipal.espacios=parseInt(this.value)||6" style="width:100%"/>
-                  </div>
-                  <div class="bc-config-field">
-                    <label class="pf-label">Distancia trafo → tablero (m)</label>
-                    <input class="pf-inp" type="number" min="1" value="90"
-                      oninput="bcTableroPrincipal.distanciaM=parseFloat(this.value)||90;renderCaidaTension()" style="width:100%"/>
-                  </div>
-                  <div class="bc-config-field">
-                    <label class="pf-label">Tensión (V línea-línea)</label>
-                    <input class="pf-inp" type="number" min="1" value="220"
-                      oninput="bcTableroPrincipal.tension=parseFloat(this.value)||220;renderTableroPrincipal()" style="width:100%"/>
-                  </div>
-                </div>
-                <div id="bc-tablero-principal-tabla"></div>
-              </div>
-
-              <!-- 4. VALOR TRAFO -->
-              <div id="bc-com-trafo" style="padding: 0 16px 16px; display:none">
-                <div id="bc-valor-trafo"></div>
-              </div>
-
-              <!-- 5. CAÍDA DE TENSIÓN -->
-              <div id="bc-com-caida" style="padding: 0 16px 16px; display:none">
-                <div id="bc-caida-tension"></div>
-              </div>
-            </div>
-
-            <!-- Todo lo de abajo (parámetros NEC-SB-IE, presets, tabla de circuitos, KPIs,
-                 gráfico de fases, tierra/medidor) es exclusivo del Modo Residencial -->
-            <div id="bc-residencial-tablero-wrap">
-
-            <!-- PARÁMETROS DE LA NORMA (editables, ocultos por defecto) -->
-            <div style="padding: 8px 16px; border-bottom: 1px solid var(--bd); display:flex; align-items:center; gap:8px">
-              <button type="button" onclick="toggleBcParams()" style="
-                    display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 8px;
-                    border: 1.5px solid var(--bd2); background: var(--s2); color: var(--t3);
-                    font-family: 'DM Sans', sans-serif; font-size: 11px; font-weight: 600; cursor: pointer;
-                    transition: all .15s; letter-spacing: .5px;">
-                <i data-lucide="sliders-horizontal" style="width: 12px; height: 12px"></i>
-                <span>Parámetros de la norma (Tablas 2, 3, 4 y umbrales)</span>
-                <i data-lucide="chevron-down" id="bc-params-chevron" style="width: 11px; height: 11px; transition: transform .2s"></i>
-              </button>
-            </div>
-            <div id="bc-params-panel" style="display:none; flex-wrap:wrap; gap:10px; padding:12px 16px; border-bottom:1px solid var(--bd); background:rgba(59,130,246,.02)">
-              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;width:100%">
-                <div class="bc-config-field"><label class="pf-label">FD Ilum. Pequeña-Mediana</label>
-                  <input class="pf-inp" type="number" step="0.01" value="0.70" oninput="window.BC_NORMA.tabla2[0].fdIlum=parseFloat(this.value)||0;recalcVivienda()"/></div>
-                <div class="bc-config-field"><label class="pf-label">FD Tc. Pequeña-Mediana</label>
-                  <input class="pf-inp" type="number" step="0.01" value="0.50" oninput="window.BC_NORMA.tabla2[0].fdTc=parseFloat(this.value)||0;recalcVivienda()"/></div>
-                <div class="bc-config-field"><label class="pf-label">FD Ilum. Mediana grande-Grande</label>
-                  <input class="pf-inp" type="number" step="0.01" value="0.55" oninput="window.BC_NORMA.tabla2[1].fdIlum=parseFloat(this.value)||0;recalcVivienda()"/></div>
-                <div class="bc-config-field"><label class="pf-label">FD Tc. Mediana grande-Grande</label>
-                  <input class="pf-inp" type="number" step="0.01" value="0.40" oninput="window.BC_NORMA.tabla2[1].fdTc=parseFloat(this.value)||0;recalcVivienda()"/></div>
-                <div class="bc-config-field"><label class="pf-label">FD Ilum. Especial</label>
-                  <input class="pf-inp" type="number" step="0.01" value="0.53" oninput="window.BC_NORMA.tabla2[2].fdIlum=parseFloat(this.value)||0;recalcVivienda()"/></div>
-                <div class="bc-config-field"><label class="pf-label">FD Tc. Especial</label>
-                  <input class="pf-inp" type="number" step="0.01" value="0.30" oninput="window.BC_NORMA.tabla2[2].fdTc=parseFloat(this.value)||0;recalcVivienda()"/></div>
-                <div class="bc-config-field"><label class="pf-label">FD 1 carga especial</label>
-                  <input class="pf-inp" type="number" step="0.01" value="1.00" oninput="window.BC_NORMA.tabla4.unaCarga=parseFloat(this.value)||0;recalcVivienda()"/></div>
-                <div class="bc-config-field"><label class="pf-label">FD 2+ cargas, CE&lt;10kW</label>
-                  <input class="pf-inp" type="number" step="0.01" value="0.80" oninput="window.BC_NORMA.tabla4.dosOMas[0].fd=parseFloat(this.value)||0;recalcVivienda()"/></div>
-                <div class="bc-config-field"><label class="pf-label">FD 2+ cargas, 10&#8804;CE&lt;20kW</label>
-                  <input class="pf-inp" type="number" step="0.01" value="0.75" oninput="window.BC_NORMA.tabla4.dosOMas[1].fd=parseFloat(this.value)||0;recalcVivienda()"/></div>
-                <div class="bc-config-field"><label class="pf-label">FD 2+ cargas, CE&#8805;20kW</label>
-                  <input class="pf-inp" type="number" step="0.01" value="0.65" oninput="window.BC_NORMA.tabla4.dosOMas[2].fd=parseFloat(this.value)||0;recalcVivienda()"/></div>
-                <div class="bc-config-field"><label class="pf-label">W por punto iluminación</label>
-                  <input class="pf-inp" type="number" value="100" oninput="window.BC_NORMA.wIluminacion=parseFloat(this.value)||0;recalcVivienda()"/></div>
-                <div class="bc-config-field"><label class="pf-label">W por punto tomacorriente</label>
-                  <input class="pf-inp" type="number" value="200" oninput="window.BC_NORMA.wTomacorriente=parseFloat(this.value)||0;recalcVivienda()"/></div>
-                <div class="bc-config-field"><label class="pf-label">Máx. puntos ilum./circuito</label>
-                  <input class="pf-inp" type="number" value="15" oninput="window.BC_NORMA.maxPuntosIlumCircuito=parseInt(this.value)||15;recalcVivienda()"/></div>
-                <div class="bc-config-field"><label class="pf-label">Máx. tomacorrientes/circuito</label>
-                  <input class="pf-inp" type="number" value="10" oninput="window.BC_NORMA.maxSalidasTcCircuito=parseInt(this.value)||10;recalcVivienda()"/></div>
-                <div class="bc-config-field"><label class="pf-label">Umbral de desbalance (%)</label>
-                  <input class="pf-inp" type="number" step="0.5" value="5" oninput="window.BC_NORMA.desbalanceUmbral=parseFloat(this.value)||5;recalcBalance()"/></div>
-                <div class="bc-config-field"><label class="pf-label">Medidor: máx. monofásico (kW)</label>
-                  <input class="pf-inp" type="number" step="0.5" value="5" oninput="window.BC_NORMA.medidor.monoMax=parseFloat(this.value)||5;renderTierraMedidor()"/></div>
-                <div class="bc-config-field"><label class="pf-label">Medidor: máx. bifásico (kW)</label>
-                  <input class="pf-inp" type="number" step="0.5" value="12" oninput="window.BC_NORMA.medidor.bifMax=parseFloat(this.value)||12;renderTierraMedidor()"/></div>
-              </div>
-            </div>
-
-            <!-- PRESETS (ocultos por defecto) -->
-            <div style="
-                  padding: 8px 16px;
-                  border-bottom: 1px solid var(--bd);
-                  display: flex;
-                  align-items: center;
-                  gap: 8px;
-                ">
-              <button type="button" id="btn-toggle-presets" onclick="togglePresets()" style="
-                    display: inline-flex;
-                    align-items: center;
-                    gap: 6px;
-                    padding: 5px 12px;
-                    border-radius: 8px;
-                    border: 1.5px solid var(--bd2);
-                    background: var(--s2);
-                    color: var(--t3);
-                    font-family: &quot;DM Sans&quot;, sans-serif;
-                    font-size: 11px;
-                    font-weight: 600;
-                    cursor: pointer;
-                    transition: all 0.15s;
-                    letter-spacing: 0.5px;
-                  ">
-                <i data-lucide="layout-template" style="width: 12px; height: 12px"></i>
-                <span>Plantillas de carga</span>
-                <i data-lucide="chevron-down" id="preset-chevron" style="
-                      width: 11px;
-                      height: 11px;
-                      transition: transform 0.2s;
-                    "></i>
-              </button>
-              <button type="button" class="bc-preset-btn" onclick="limpiarCargas()" style="
-                    color: var(--err);
-                    border-color: rgba(239, 68, 68, 0.2);
-                    background: rgba(239, 68, 68, 0.06);
-                  ">
-                <i data-lucide="trash-2" style="width: 12px; height: 12px"></i><span>Limpiar todo</span>
-              </button>
-            </div>
-            <div id="bc-presets-panel" style="
-                  display: none;
-                  padding: 10px 16px;
-                  flex-wrap: wrap;
-                  gap: 8px;
-                  align-items: center;
-                  border-bottom: 1px solid var(--bd);
-                  background: rgba(245, 200, 0, 0.02);
-                ">
-              <span style="
-                    font-size: 10px;
-                    font-weight: 700;
-                    letter-spacing: 1px;
-                    text-transform: uppercase;
-                    color: var(--t3);
-                  ">Plantillas:</span>
-              <!-- Residencial -->
-              <button type="button" class="bc-preset-btn" onclick="presetResidencial()">
-                <svg xmlns="http://w3.org" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                  stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-house">
-                  <path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"></path>
-                  <path
-                    d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z">
-                  </path>
-                </svg>
-                <span>Residencial</span>
-              </button>
-
-              <!-- Comercial -->
-              <button type="button" class="bc-preset-btn" onclick="presetComercial()">
-                <svg xmlns="http://w3.org" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                  stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-building-2">
-                  <path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"></path>
-                  <path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"></path>
-                  <path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"></path>
-                  <path d="M10 6h4"></path>
-                  <path d="M10 10h4"></path>
-                  <path d="M10 14h4"></path>
-                  <path d="M10 18h4"></path>
-                </svg>
-                <span>Comercial</span>
-              </button>
-
-              <!-- Industrial -->
-              <button type="button" class="bc-preset-btn" onclick="presetIndustrial()">
-                <svg xmlns="http://w3.org" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                  stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-factory">
-                  <path d="M2 20a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8l-7 5V8l-7 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"></path>
-                  <path d="M17 18h1"></path>
-                  <path d="M12 18h1"></path>
-                  <path d="M7 18h1"></path>
-                </svg>
-                <span>Industrial</span>
-              </button>
-            </div>
-
-            <!-- TABLA DE CARGAS MEJORADA -->
-            <div class="tbl-wrap" style="padding: 0 0 4px">
-              <table id="tbl-cargas" style="min-width: 1200px">
-                <thead>
-                  <tr>
-                    <th style="min-width: 150px">Descripci&#243;n</th>
-                    <th style="min-width: 55px; text-align: center">Cant.</th>
-                    <th style="min-width: 130px">Tipo de carga</th>
-                    <th style="min-width: 100px">Pot./ud (W)</th>
-                    <th style="min-width: 85px">Fases</th>
-                    <th style="min-width: 80px">Voltaje (V)</th>
-                    <th style="min-width: 65px">F.P.</th>
-                    <th style="min-width: 60px">Fase</th>
-                    <th style="min-width: 55px">Fs %</th>
-                    <th style="min-width: 85px">P. Demanda</th>
-                    <th style="min-width: 85px">Corriente</th>
-                    <th style="min-width: 80px">Cable AWG</th>
-                    <th style="min-width: 72px">Breaker</th>
-                    <th style="min-width: 70px">Conduit</th>
-                    <th style="width: 36px"></th>
-                  </tr>
-                </thead>
-                <tbody id="tbody-cargas"></tbody>
-              </table>
-            </div>
-
-            <!-- BARRA DE ACCIONES -->
-            <div class="bc-actions-bar">
-              <button type="button" class="bc-action-btn bc-action-primary" onclick="guardarBalance()">
-                <i data-lucide="save" style="width: 15px; height: 15px"></i>
-                <span>Guardar proyecto</span>
-              </button>
-              <button type="button" class="bc-action-btn bc-action-secondary" onclick="abrirModalBalances()">
-                <i data-lucide="folder-open" style="width: 15px; height: 15px"></i>
-                <span>Mis proyectos</span>
-              </button>
-              <button type="button" class="bc-action-btn bc-action-balance" onclick="autoBalancearCargas()">
-                <i data-lucide="git-branch" style="width: 15px; height: 15px"></i>
-                <span>Balancear cargas</span>
-              </button>
-              <button type="button" class="bc-action-btn bc-action-pdf" onclick="generarInformePDF()">
-                <i data-lucide="file-text" style="width: 15px; height: 15px"></i>
-                <span>Informe PDF</span>
-              </button>
-              <div style="flex: 1"></div>
-              <span id="bc-save-status" style="font-size: 11px; color: var(--t3)"></span>
+            <div class="bal-cab-btns">
+              <button type="button" class="btn btn-ghost" onclick="balNuevo()"><i data-lucide="file-plus"></i> Nuevo</button>
+              <button type="button" class="btn btn-ghost" onclick="balAbrirProyectos()"><i data-lucide="folder-open"></i> Mis proyectos</button>
+              <button type="button" class="btn btn-primary" onclick="balGuardar()"><i data-lucide="save"></i> Guardar</button>
             </div>
           </div>
-          <div id="bc-resumen"></div>
-
-          <div class="card" style="margin-top: 16px">
-            <div class="card-head">
-              <div class="card-title" style="display: flex; align-items: center; gap: 8px">
-                <i data-lucide="bar-chart-2" style="
-                      width: 18px;
-                      height: 18px;
-                      stroke-width: 2;
-                      color: var(--acc);
-                    "></i>
-                Distribución de potencia por fase
+          <div class="bal-mini" id="bal-mini" aria-hidden="true"></div>
+          <div class="bal-cols">
+            <div>
+              <section class="bal-caja">
+                <h3>Proyecto</h3>
+                <div class="bal-g3">
+                  <div class="fld"><label for="bal-nombre">Nombre *</label><input id="bal-nombre" maxlength="200" placeholder="Ej: Vivienda Salcedo" oninput="balTexto('nombre',this)" /></div>
+                  <div class="fld"><label for="bal-cliente">Cliente</label><input id="bal-cliente" maxlength="200" oninput="balTexto('cliente',this)" /></div>
+                  <div class="fld"><label for="bal-ubicacion">Ubicación</label><input id="bal-ubicacion" maxlength="300" oninput="balTexto('ubicacion',this)" /></div>
+                </div>
+              </section>
+              <section class="bal-caja">
+                <h3>Iluminación y tomacorrientes</h3>
+                <div class="bal-paso-fila">
+                  <i data-lucide="lightbulb"></i>
+                  <div class="bal-paso-txt"><b>Puntos de iluminación</b><small>100 W cada uno · <span id="bal-ilum-nota"></span></small></div>
+                  <div class="bal-paso"><button type="button" aria-label="Quitar un punto de iluminación" onclick="balSumar('ilum',-1)">−</button><input id="bal-ilum" class="num-plain" type="number" inputmode="numeric" min="0" max="500" placeholder="0" aria-label="Puntos de iluminación" oninput="balPuntos('ilum',this)" /><button type="button" aria-label="Agregar un punto de iluminación" onclick="balSumar('ilum',1)">+</button></div>
+                </div>
+                <div class="bal-paso-fila">
+                  <i data-lucide="plug"></i>
+                  <div class="bal-paso-txt"><b>Tomacorrientes generales</b><small>200 W cada uno · <span id="bal-tomas-nota"></span></small></div>
+                  <div class="bal-paso"><button type="button" aria-label="Quitar un tomacorriente" onclick="balSumar('tomas',-1)">−</button><input id="bal-tomas" class="num-plain" type="number" inputmode="numeric" min="0" max="500" placeholder="0" aria-label="Tomacorrientes generales" oninput="balPuntos('tomas',this)" /><button type="button" aria-label="Agregar un tomacorriente" onclick="balSumar('tomas',1)">+</button></div>
+                </div>
+              </section>
+              <section class="bal-caja">
+                <h3>Tomacorrientes especiales por área</h3>
+                <p class="bal-ayuda">Cada área lleva su propio circuito.</p>
+                <div id="bal-areas"></div>
+              </section>
+              <section class="bal-caja">
+                <h3>Equipos y cargas dedicadas</h3>
+                <p class="bal-ayuda">Elige uno común para llenar los datos, o escribe el tuyo.</p>
+                <div id="bal-comunes" class="bal-chips"></div>
+                <form id="bal-eq-form" class="bal-form" onsubmit="balGuardarEquipo(event)" oninput="balVistaEquipo()">
+                  <div class="fld"><label for="bal-eq-nombre">Equipo</label><input id="bal-eq-nombre" maxlength="80" placeholder="Ej: Ducha principal" autocomplete="off" /></div>
+                  <div class="fld"><label for="bal-eq-valor">Valor</label><input id="bal-eq-valor" class="num-plain" type="number" inputmode="decimal" min="0" step="any" placeholder="0" /></div>
+                  <div class="fld"><label for="bal-eq-unidad">Unidad</label><select id="bal-eq-unidad"><option>W</option><option>kW</option><option>A</option><option>HP</option></select></div>
+                  <div class="fld"><label for="bal-eq-voltaje">Voltaje</label><select id="bal-eq-voltaje"><option value="120">120 V</option><option value="240">240 V</option></select></div>
+                  <p id="bal-eq-vista" aria-live="polite"></p>
+                  <div class="bal-form-btns"><button type="button" class="btn btn-ghost" id="bal-eq-cancelar" onclick="balCancelarEquipo()" hidden>Cancelar</button><button type="submit" class="btn btn-ok" id="bal-eq-btn">Agregar equipo</button></div>
+                </form>
+                <div id="bal-equipos"></div>
+              </section>
+            </div>
+            <aside class="bal-caja bal-lado">
+              <h3>Balance de fases</h3>
+              <div id="bal-resultado"></div>
+              <div class="fld"><label for="bal-demanda">Demanda para el breaker principal (%)</label><input id="bal-demanda" class="num-plain" type="number" inputmode="numeric" min="1" max="100" value="100" onchange="balDemanda(this);this.value=bal.demanda" /></div>
+              <p class="bal-ayuda">100 % supone todo encendido a la vez. Bájalo si aplicas factores de demanda.</p>
+            </aside>
+          </div>
+          <section class="bal-caja bal-cuadro">
+            <div class="bal-cuadro-cab">
+              <h3>Cuadro de cargas</h3>
+              <div class="bal-cab-btns">
+                <button type="button" class="btn btn-ghost" id="bal-btn-imprimir" onclick="balImprimir()"><i data-lucide="printer"></i> Imprimir</button>
+                <button type="button" class="btn btn-info" id="bal-btn-pdf" onclick="balPDF()"><i data-lucide="file-down"></i> Exportar PDF</button>
               </div>
             </div>
-            <div id="bc-chart" style="padding: 16px 20px 20px"></div>
-          </div>
-
-          <!-- Sección 7 y 9: Puesta a tierra + Tipo de medidor -->
-          <div class="card" style="margin-top: 16px">
-            <div class="card-head">
-              <div class="card-title" style="display: flex; align-items: center; gap: 8px">
-                <i data-lucide="anchor" style="width: 18px; height: 18px; stroke-width: 2; color: var(--acc)"></i>
-                Puesta a tierra y tipo de medidor
-              </div>
-            </div>
-            <div id="bc-tierra-medidor" style="padding: 16px 20px 20px"></div>
-          </div>
-
-          </div><!-- /#bc-residencial-tablero-wrap -->
-
-          <!-- Sección 10: Ficha técnica / resumen final -->
-          <div id="bc-ficha-tecnica"></div>
+            <div id="bal-cuadro"></div>
+          </section>
         </div>
 
         <!-- ══════════ TAB 3: PROTECCIONES ══════════ -->
@@ -2974,9 +2557,11 @@
       </div>
     </div>
   </div>
+  <div id="bal-impresion"></div>
   <div id="pdf-template"></div>
   <div id="toast"></div>
-  <script src="IVAConfig.js?v=1.1.20"></script>
+  <script src="BalanceCargas.js?v=1.0.0"></script>
+  <script src="IVAConfig.js?v=1.1.21"></script>
   <!-- MODAL: Guardar cálculo de cable -->
   <div class="modal-bg" id="m-cc-guardar" onclick="if (event.target === this) closeModal('m-cc-guardar');">
     <div class="modal" style="max-width: 440px">
@@ -3081,39 +2666,16 @@
     </div>
   </div>
 
-  <!-- MODAL: Proyectos guardados de Balance de Cargas -->
-  <div class="modal-bg" id="m-balances" onclick="if (event.target === this) closeModal('m-balances');">
-    <div class="modal" style="max-width: 680px">
-      <div class="modal-head">
-        <span style="
-              font-size: 15px;
-              font-weight: 700;
-              display: flex;
-              align-items: center;
-              gap: 8px;
-            ">
-          <i data-lucide="folder-open" style="width: 18px; height: 18px; color: var(--acc)"></i>
-          Proyectos de Balance de Cargas
-        </span>
-        <button type="button" onclick="closeModal('m-balances')" class="btn btn-ghost btn-sm">
-          <i data-lucide="x" style="width: 14px; height: 14px"></i>
+  <!-- MODAL: Proyectos guardados del cuadro de cargas -->
+  <div class="modal-bg" id="m-bal">
+    <div class="modal">
+      <div class="modal-hd">
+        <div class="modal-title">Mis proyectos</div>
+        <button type="button" class="modal-x" onclick="closeModal('m-bal')" aria-label="Cerrar">
+          <i data-lucide="x"></i>
         </button>
       </div>
-      <div style="padding: 16px">
-        <div id="bc-saved-list-container" style="min-height: 80px">
-          <div style="text-align: center; padding: 24px; color: var(--t3)">
-            <i data-lucide="inbox" style="
-                  width: 32px;
-                  height: 32px;
-                  margin-bottom: 8px;
-                  display: block;
-                  margin-left: auto;
-                  margin-right: auto;
-                "></i>
-            <p>No hay proyectos guardados</p>
-          </div>
-        </div>
-      </div>
+      <div class="modal-body" id="bal-proyectos"></div>
     </div>
   </div>
 
