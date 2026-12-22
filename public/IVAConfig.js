@@ -6203,15 +6203,21 @@ function notaInitColorPicker() {
     `<div class="ncolor-dot${_notaColorSel === c.key ? ' sel' : ''}"
       title="${esc(c.label)}"
       onclick="notaSelColor('${c.key}')"
-      style="width:22px;height:22px;border-radius:50%;
+      style="--punto:${c.key === 'none' ? 'var(--s4)' : c.top};width:22px;height:22px;border-radius:50%;
              background:${c.key === 'none' ? 'var(--bg)' : c.bg};
              border:2px solid ${c.top};
              cursor:pointer;transition:transform .15s"
       id="ncdot-${c.key}"></div>`
   ).join('');
+  notaPintarEditor();
+}
+// En el celular el editor toma el color de la nota
+function notaPintarEditor() {
+  document.querySelector('#m-nota .modal').style.setProperty('--nota-c', notaGetColor(_notaColorSel).bg);
 }
 function notaSelColor(key) {
   _notaColorSel = key;
+  notaPintarEditor();
   document.querySelectorAll('.ncolor-dot').forEach(d => d.classList.remove('sel'));
   const dot = document.getElementById('ncdot-' + key);
   if (dot) dot.classList.add('sel');
@@ -6450,10 +6456,22 @@ function abrirModalNota(nota = null) {
   if (tagsEl) tagsEl.value = (meta?.tags || []).join(', ');
 
   notaInitColorPicker();
+  _notaFirma = _firmaNota();
   openModal('m-nota');
   if (!nota) setTimeout(() => document.getElementById('nota-titulo')?.focus(), 100);
 }
 
+// Contenido actual del editor, para detectar cambios sin guardar
+let _notaFirma = '';
+function _firmaNota() {
+  return JSON.stringify([...['nota-titulo','nota-contenido','nota-fecha','nota-folder','nota-tags'].map(sGet), _notaColorSel]);
+}
+// En el celular ocupa toda la pantalla: volver sin querer no debe perder lo escrito
+function cerrarNota() {
+  if (window.innerWidth <= 768 && _firmaNota() !== _notaFirma
+      && !confirm('Tienes cambios sin guardar en esta nota.\n¿Salir sin guardarlos?')) return;
+  closeModal('m-nota');
+}
 function editarNota(id) {
   const n = notas.find(x => x.id === id);
   if (n) abrirModalNota(n);

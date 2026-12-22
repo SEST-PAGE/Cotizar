@@ -13,7 +13,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600;9..40,700&family=DM+Mono:wght@400;500&display=swap"
     rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=1.0.9" />
+  <link rel="stylesheet" href="style.css?v=1.1.0" />
   <script src="/vendor/lucide-0.460.0.min.js"></script>
   <script src="/vendor/html2pdf-0.10.1.bundle.min.js"></script>
   <script src="/vendor/jspdf-2.5.1.umd.min.js"></script>
@@ -2976,7 +2976,7 @@
   </div>
   <div id="pdf-template"></div>
   <div id="toast"></div>
-  <script src="IVAConfig.js?v=1.1.19"></script>
+  <script src="IVAConfig.js?v=1.1.20"></script>
   <!-- MODAL: Guardar cálculo de cable -->
   <div class="modal-bg" id="m-cc-guardar" onclick="if (event.target === this) closeModal('m-cc-guardar');">
     <div class="modal" style="max-width: 440px">
@@ -3381,7 +3381,7 @@
     <div class="modal" style="max-width:560px">
       <div class="modal-hd">
         <div class="modal-title" id="m-nota-title">Nueva nota</div>
-        <button type="button" class="modal-x" onclick="closeModal('m-nota')" aria-label="Cerrar">
+        <button type="button" class="modal-x" onclick="cerrarNota()" aria-label="Volver">
           <i data-lucide="x"></i>
         </button>
       </div>
@@ -3391,12 +3391,12 @@
 
         <div class="fld">
 
-          <input id="nota-titulo" placeholder="Título de la nota" style="font-weight:600" />
+          <input id="nota-titulo" aria-label="Título" placeholder="Título de la nota" style="font-weight:600" />
         </div>
 
         <div class="fld" style="margin-top:12px">
 
-          <textarea id="nota-contenido" rows="7" placeholder="Escribe el contenido de tu nota aquí..."
+          <textarea id="nota-contenido" aria-label="Contenido" rows="7" placeholder="Escribe el contenido de tu nota aquí..."
             style="resize:vertical;line-height:1.6"></textarea>
         </div>
 
@@ -3405,7 +3405,7 @@
           <div class="fld">
             <label>Fecha *</label>
             <div style="display:flex;gap:6px">
-              <input type="date" id="nota-fecha" style="flex:1" />
+              <input type="date" id="nota-fecha" aria-label="Fecha" style="flex:1" />
               <button type="button" class="btn btn-ghost btn-sm"
                 onclick="document.getElementById('nota-fecha').value=fechaLocalISO()"
                 title="Hoy"><i data-lucide="calendar" style="width:14px;height:14px"></i></button>
@@ -3413,7 +3413,7 @@
           </div>
           <div class="fld">
             <label>Carpeta</label>
-            <select id="nota-folder">
+            <select id="nota-folder" aria-label="Carpeta">
               <option value="Personal">📗 Personal</option>
               <option value="Trabajo">📘 Trabajo</option>
               <option value="Ideas">📕 Ideas</option>
@@ -3423,13 +3423,13 @@
         </div>
 
         <!-- Etiquetas -->
-        <div class="fld" style="margin-top:12px">
+        <div class="fld nota-etq" style="margin-top:12px">
           <label>Etiquetas <span style="font-weight:400;color:var(--t3)">(separadas por coma)</span></label>
-          <input id="nota-tags" placeholder="Ej: urgente, cliente, revisión" />
+          <input id="nota-tags" aria-label="Etiquetas, separadas por coma" placeholder="Ej: urgente, cliente, revisión" />
         </div>
 
         <!-- Color -->
-        <div style="margin-top:14px;display:flex;align-items:center;gap:10px">
+        <div class="nota-col" style="margin-top:14px;display:flex;align-items:center;gap:10px">
           <span style="font-size:13px;color:var(--t2)">Color:</span>
           <div id="nota-color-picker" style="display:flex;gap:8px;align-items:center"></div>
         </div>
