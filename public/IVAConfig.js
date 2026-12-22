@@ -64,6 +64,24 @@ function ivaValorDesdeLineas(todos,descPct){
     return sum+line*(1-d)*(pct/100);
   },0);
 }
+const round2=n=>Math.round(n*100)/100;
+// Totales con las mismas reglas de redondeo que el servidor (src/api/quotes),
+// para que pantalla, PDF y cotización guardada coincidan al centavo.
+function totalesCot(todos,descPct){
+  const d=Math.min(100,Math.max(0,parseFloat(descPct)||0));
+  const sub=round2(todos.reduce((s,i)=>s+round2(round2(i.cantidad)*round2(i.precio_unitario)),0));
+  const dv=round2(sub*(d/100));
+  const net=sub-dv;
+  const ivaLineas=ivaValorDesdeLineas(todos,d);
+  const ivaPct=net>0.001?Math.round((ivaLineas/net)*1000)/10:0;
+  const ivaVal=round2(net*(ivaPct/100));
+  return{sub,dv,net,ivaPct,ivaVal,total:round2(net+ivaVal)};
+}
+// Fecha local AAAA-MM-DD (toISOString da la fecha UTC: en Ecuador, de noche, es el día siguiente)
+function fechaLocalISO(d){
+  const x=d?new Date(d):new Date();
+  return`${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,'0')}-${String(x.getDate()).padStart(2,'0')}`;
+}
 function textoResumenIva(todos,descPct,ivaVal,net){
   const rates=[...new Set(todos.map(normalizarIvaPct).filter(p=>p>0))];
   if(!rates.length)return 'IVA';
@@ -501,7 +519,7 @@ function _firmaCot(){
 function limpiarCot(mostrarAviso){
   cotItems=[];cotAdic=[];cotEditandoId=null;
   setIvaGlobal(true);
-  sSet('nc-numero',genNum());sSet('nc-fecha',new Date().toISOString().split('T')[0]);
+  sSet('nc-numero',genNum());sSet('nc-fecha',fechaLocalISO());
   sSet('nc-validez','30');sSet('nc-cliente','');sSet('nc-ruc','');sSet('nc-telefono','');
   sSet('nc-email','');sSet('nc-direccion','');sSet('nc-descripcion','');
   sSet('nc-descuento','0');sSet('nc-notas','');sSet('nc-bi','');
@@ -710,10 +728,10 @@ async function prepEditarCot(id){
   limpiarCot(false);
   cotEditandoId=id; // después de limpiarCot, que lo pone en null
   sSet('nc-numero',r.numero);
-  sSet('nc-fecha',(r.creado_en||new Date().toISOString()).split('T')[0]);
+  sSet('nc-fecha',fechaLocalISO(r.creado_en));
   sSet('nc-validez',r.validez_dias||30);
   sSet('nc-cliente-id',r.cliente_id||'');
-  sSet('nc-cliente',r.cliente_nombre||r.titulo||'');
+  sSet('nc-cliente',r.cliente_nombre?r.cliente_nombre+(r.cliente_empresa?` / ${r.cliente_empresa}`:''):r.titulo||'');
   sSet('nc-ruc',r.cliente_ruc||'');
   sSet('nc-telefono',r.cliente_telefono||'');
   sSet('nc-email',r.cliente_email||'');
@@ -750,11 +768,7 @@ function prepEditarCotDesdeModal(){
 function calcTotals(){
   const desc=parseFloat(sGet('nc-descuento'))||0;
   const todos=[...cotItems,...cotAdic];
-  const sub=todos.reduce((s,i)=>s+i.cantidad*i.precio_unitario,0);
-  const dv=sub*(desc/100);
-  const net=sub-dv;
-  const ivaVal=ivaValorDesdeLineas(todos,desc);
-  const total=sub-dv+ivaVal;
+  const{sub,dv,net,ivaVal,total}=totalesCot(todos,desc);
   sTxt('nc-t-sub',`$${sub.toFixed(2)}`);sTxt('nc-t-desc',`-$${dv.toFixed(2)}`);
   sTxt('nc-t-iva',`$${ivaVal.toFixed(2)}`);sTxt('nc-t-total',`$${total.toFixed(2)}`);
   const dl=document.getElementById('nc-t-desc-lbl');if(dl)dl.textContent=`Descuento (${desc}%)`;
@@ -843,17 +857,14 @@ function generarVP(){
 }
 
 /* Guardar cotización */
+function tituloCot(){return sGet('nc-cliente').trim()||sGet('nc-descripcion').trim().slice(0,80)||'Nueva cotizaci\u00f3n';}
+function notasCot(){return[sGet('nc-forma-pago')?`Forma de pago: ${sGet('nc-forma-pago')}`:'',sGet('nc-notas').trim()].filter(Boolean).join('\n');}
 async function guardarCot(){
   const todos=[...cotItems.map(i=>({...i})),...cotAdic.map(i=>({...i,material_id:null}))];
   if(!todos.length){toast('Agrega al menos un material','err');return;}
-  const titulo=sGet('nc-cliente').trim()||sGet('nc-descripcion').trim().slice(0,80)||'Nueva cotizaci\u00f3n';
+  const titulo=tituloCot(),notas=notasCot();
   const descPct=parseFloat(sGet('nc-descuento'))||0;
-  const sub=todos.reduce((s,i)=>s+i.cantidad*i.precio_unitario,0);
-  const dv=sub*(descPct/100);
-  const net=sub-dv;
-  const ivaVal=ivaValorDesdeLineas(todos,descPct);
-  const ivaPct=net>0.001?Math.round((ivaVal/net)*1000)/10:0;
-  const notas=[sGet('nc-forma-pago')?`Forma de pago: ${sGet('nc-forma-pago')}`:'',sGet('nc-notas').trim()].filter(Boolean).join('\n');
+  const ivaPct=totalesCot(todos,descPct).ivaPct;
   const clienteIdRaw=sGet('nc-cliente-id');
   const clienteId=clienteIdRaw?parseInt(clienteIdRaw):null;
   const body={titulo,descripcion:sGet('nc-descripcion').trim(),notas,descuento_pct:descPct,iva_pct:ivaPct,validez_dias:parseInt(sGet('nc-validez'))||30,items:todos,cliente_id:clienteId};
@@ -913,50 +924,24 @@ function esperarImagenesEn(root){
 }
 function delayPdf(ms){return new Promise(r=>setTimeout(r,ms));}
 
-/** Datos normalizados para PDF (misma forma en nueva cotización y guardada). */
-function construirModeloPdfNuevaCot(){
+/** El formulario con la misma forma que una cotización guardada, para que ambas usen el mismo PDF. */
+function cotDesdeFormulario(){
   const todos=[...cotItems,...cotAdic];
-  const num=sGet('nc-numero')||genNum();
-  const fecha=sGet('nc-fecha')||new Date().toISOString().split('T')[0];
-  const validez=parseInt(sGet('nc-validez'),10)||30;
   const descPct=parseFloat(sGet('nc-descuento'))||0;
-  const sub=todos.reduce((s,i)=>s+i.cantidad*i.precio_unitario,0);
-  const dv=sub*(descPct/100);
-  const net=sub-dv;
-  const ivaVal=ivaValorDesdeLineas(todos,descPct);
-  const total=sub-dv+ivaVal;
-  const ivaSumarioText=textoResumenIva(todos,descPct,ivaVal,net);
-  const fechaFmt=new Date(fecha+'T00:00:00').toLocaleDateString('es-EC',{day:'2-digit',month:'long',year:'numeric'});
-  const items=todos.map(it=>{
-    const iv=normalizarIvaPct(it);
-    return{
-      desc:it.descripcion||'',
-      cant:it.cantidad,
-      unidad:it.unidad||'',
-      pUnit:parseFloat(it.precio_unitario)||0,
-      ivaPct:iv,
-      ivaSi:iv>0,
-      sub:it.cantidad*(parseFloat(it.precio_unitario)||0)
-    };
-  });
+  const t=totalesCot(todos,descPct);
+  let cliente=sGet('nc-cliente').trim();
+  // Al elegir un cliente registrado el campo muestra "nombre / empresa"; la guardada usa solo el nombre
+  const reg=clis.find(c=>String(c.id)===sGet('nc-cliente-id'));
+  if(reg&&reg.empresa&&cliente===`${reg.nombre} / ${reg.empresa}`)cliente=reg.nombre;
   return{
-    numero:num,fechaFmt,validez,
-    elaborador:(()=>{const n=usuario?.nombre||'';const a=usuario?.apellido||'';return a?`${n} ${a}`:n;})(),
-    ingenieroRuc: usuario?.cedula || '',
-    empresa: datosEmpresaPdf(),
-    cliente:{
-      nombre:sGet('nc-cliente').trim()||'Sin cliente',
-      empresa:'',
-      ruc:sGet('nc-ruc').trim(),
-      tel:sGet('nc-telefono').trim(),
-      email:sGet('nc-email').trim(),
-      dir:sGet('nc-direccion').trim()
-    },
-    descripcionTrabajo:sGet('nc-descripcion').trim(),
-    items,
-    subtotal:sub,descuentoPct:descPct,descuentoValor:dv,ivaValor:ivaVal,ivaSumarioText,total,
-    formaPago:sGet('nc-forma-pago')||'',
-    notas:sGet('nc-notas').trim()
+    numero:sGet('nc-numero')||genNum(),
+    creado_en:(sGet('nc-fecha')||fechaLocalISO())+'T00:00:00',
+    validez_dias:sGet('nc-validez'),
+    titulo:tituloCot(),descripcion:sGet('nc-descripcion'),notas:notasCot(),
+    cliente_nombre:cliente,cliente_ruc:sGet('nc-ruc'),cliente_telefono:sGet('nc-telefono'),
+    cliente_email:sGet('nc-email'),cliente_direccion:sGet('nc-direccion'),
+    items:todos.map(i=>({...i,subtotal:round2(round2(i.cantidad)*round2(i.precio_unitario))})),
+    subtotal:t.sub,descuento_pct:descPct,descuento_valor:t.dv,iva_pct:t.ivaPct,iva_valor:t.ivaVal,total:t.total
   };
 }
 function construirModeloPdfGuardada(c){
@@ -965,7 +950,7 @@ function construirModeloPdfGuardada(c){
     cant:parseFloat(it.cantidad)||0,
     unidad:it.unidad||it.material_unidad||'\u2014',
     pUnit:parseFloat(it.precio_unitario)||0,
-    ivaSi:null,
+    ivaPct:parseFloat(c.iva_pct)||0,
     sub:parseFloat(it.subtotal)||0
   }));
   const fechaFmt=new Date(c.creado_en).toLocaleDateString('es-EC',{day:'2-digit',month:'long',year:'numeric'});
@@ -1406,368 +1391,29 @@ async function cargarLogoBase64() {
   }
 }
 
-// Exportar PDF de nueva cotización (con totales en tarjeta elegante)
+// PDF desde el editor: mismo diseño que el de una cotización guardada
 async function exportarPDFNc() {
-  const todos = [...cotItems, ...cotAdic];
-  if (!todos.length) {
+  if (!cotItems.length && !cotAdic.length) {
     toast('Sin materiales para generar PDF', 'err');
     return;
   }
-
-  _mostrarLoadingPdf('Preparando documento…');
-  _actualizarLoadingPdf('Construyendo datos de la cotización…', 10);
-
-  const modelo = construirModeloPdfNuevaCot();
-  _actualizarLoadingPdf('Generando PDF...', 30);
-
-  const { jsPDF } = window.jspdf;
-  const doc = new jsPDF({
-    unit: 'mm',
-    format: 'a4',
-    orientation: 'portrait'
-  });
-
-  const pageWidth = doc.internal.pageSize.getWidth();
-  const margin = 12;
-  const contentWidth = pageWidth - margin * 2;
-
-  _actualizarLoadingPdf('Cargando logo...', 40);
-  const logoImg = await cargarLogoBase64();
-
-  // Encabezado primera página
-  const addFirstHeader = (doc, modelo, logoImg) => {
-    let y = 15;
-    if (logoImg) {
-      doc.addImage(logoImg, 'JPEG', margin, y, 25, 25);
-      y += 5;
-    }
-    doc.setFontSize(20);
-    doc.setFont('helvetica', 'bold');
-    doc.setTextColor(0, 0, 0);
-    doc.text('SEST', margin + (logoImg ? 30 : 0), y + 8);
-    doc.setFontSize(9);
-    doc.setFont('helvetica', 'normal');
-    doc.setTextColor(80, 80, 80);
-    doc.text('Servicios Eléctricos y Seguridad Tapia', margin + (logoImg ? 30 : 0), y + 14);
-    doc.text(`Elaborado por: ${modelo.elaborador || usuario?.nombre || ''}`, margin + (logoImg ? 30 : 0), y + 26);
-    
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(12);
-    doc.setTextColor(0, 0, 0);
-    doc.text('COTIZACIÓN', pageWidth - margin, y + 8, { align: 'right' });
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(11);
-    doc.text(modelo.numero, pageWidth - margin, y + 16, { align: 'right' });
-    doc.setFontSize(8);
-    doc.setTextColor(80, 80, 80);
-    doc.text(`${modelo.fechaFmt} · Válida ${modelo.validez} días`, pageWidth - margin, y + 24, { align: 'right' });
-    
-    doc.setDrawColor(200, 160, 0);
-    doc.setLineWidth(0.3);
-    doc.line(margin, y + 34, pageWidth - margin, y + 34);
-    
-    y += 44;
-    doc.setFontSize(10);
-    doc.setFont('helvetica', 'bold');
-    doc.setTextColor(0, 0, 0);
-    let yLine = dibujarClienteEmpresaPdf(doc, modelo, margin, contentWidth, y);
-    
-    yLine += 8;
-    if (modelo.descripcionTrabajo) {
-      doc.setFont('helvetica', 'bold');
-      doc.text('Descripción del trabajo', margin, yLine);
-      doc.setFont('helvetica', 'normal');
-      const lines = doc.splitTextToSize(modelo.descripcionTrabajo, contentWidth);
-      doc.text(lines, margin, yLine + 6);
-      yLine += 12 + (lines.length * 5);
-    }
-    return yLine + 8;
-  };
-
-  // Encabezado compacto para páginas siguientes (solo texto, sin línea)
-  const addCompactHeader = (doc, modelo, pageNum) => {
-    doc.setFontSize(9);
-    doc.setFont('helvetica', 'bold');
-    doc.setTextColor(0, 0, 0);
-    doc.text(`SEST - Cotización ${modelo.numero}`, margin, 12);
-    doc.setFontSize(8);
-    doc.setTextColor(80, 80, 80);
-    doc.text(`Página ${pageNum}`, pageWidth - margin, 12, { align: 'right' });
-    return 18;
-  };
-
-  // Preparar datos de la tabla
-  const tableData = modelo.items.map((it, idx) => [
-    (idx + 1).toString(),
-    it.desc || '—',
-    it.cant.toString(),
-    it.unidad,
-    formatMoney(it.pUnit),
-    (it.ivaPct && it.ivaPct > 0) ? it.ivaPct + '%' : 'No',
-    formatMoney(it.sub)
-  ]);
-  const tableHeaders = [['#', 'Descripción', 'Cant.', 'Unidad', 'P. unit.', 'IVA %', 'Subtotal']];
-  const subtotal = modelo.subtotal;
-  const descuento = modelo.descuentoValor;
-  const iva = modelo.ivaValor;
-  const total = modelo.total;
-  const descuentoPorcentaje = modelo.descuentoPct;
-
-  _actualizarLoadingPdf('Diseñando tabla de materiales...', 55);
-
-  // Generar tabla principal
-  let firstHeaderY = await addFirstHeader(doc, modelo, logoImg);
-    // Título encima de la tabla
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(11);
-  doc.setTextColor(30, 30, 60);
-  doc.text('DESGLOSE DE MATERIAL Y MANO DE OBRA', margin, firstHeaderY + 1);
-  firstHeaderY += 5;
-  doc.autoTable({
-    head: tableHeaders,
-    body: tableData,
-    startY: firstHeaderY,
-    margin: { top: margin, right: margin, left: margin, bottom: margin },
-    styles: { fontSize: 8, cellPadding: 2.5, valign: 'middle', overflow: 'linebreak', textColor: [40, 40, 40] },
-    headStyles: { fillColor: [30, 30, 60], textColor: 255, fontSize: 8, halign: 'center', valign: 'middle' },
-    alternateRowStyles: { fillColor: [245, 245, 245] },
-    columnStyles: {
-      0: { cellWidth: 8, halign: 'center' },
-      1: { cellWidth: 'auto', halign: 'left' },
-      2: { cellWidth: 12, halign: 'center' },
-      3: { cellWidth: 18, halign: 'center' },
-      4: { cellWidth: 20, halign: 'right' },
-      5: { cellWidth: 12, halign: 'center' },
-      6: { cellWidth: 22, halign: 'right' }
-    },
-    didDrawPage: function(data) {
-      if (data.pageNumber === 1) {
-        if (data.startY !== firstHeaderY + 2) {
-          data.startY = firstHeaderY + 2;
-        }
-      } else {
-        const compactY = addCompactHeader(doc, modelo, data.pageNumber);
-        if (data.startY !== compactY + 2) {
-          data.startY = compactY + 2;
-        }
-      }
-    }
-  });
-
-  _actualizarLoadingPdf('Agregando forma de pago y totales...', 75);
-
-  // ============================================================
-  // SECCIÓN: FORMA DE PAGO + TARJETA DE TOTALES
-  // ============================================================
-  let yAfterTable = doc.lastAutoTable.finalY + 4;
-  const leftColWidth = 80;
-  const rightColWidth = 70;
-  
-  let formaPagoLines = [];
-  let leftHeight = 0;
-  if (modelo.formaPago) {
-    doc.setFontSize(9);
-    doc.setFont('helvetica', 'normal');
-    formaPagoLines = doc.splitTextToSize(modelo.formaPago, leftColWidth - 10);
-    leftHeight = 20 + (formaPagoLines.length * 5);
-  }
-  
-  const rightHeight = 42;
-  const maxHeight = Math.max(leftHeight, rightHeight);
-  let columnY = yAfterTable;
-  
-  const pageHeight = doc.internal.pageSize.getHeight();
-  if (columnY + maxHeight + 55 > pageHeight - 15) {
-    doc.addPage();
-    columnY = margin + 10;
-    const compactY = addCompactHeader(doc, modelo, doc.internal.getNumberOfPages());
-    columnY = compactY + 6;
-  }
-  
-  // COLUMNA IZQUIERDA: FORMA DE PAGO
-  if (modelo.formaPago) {
-    const leftX = margin;
-    const leftWidth = leftColWidth;
-    
-    doc.setFillColor(248, 248, 248);
-    doc.setDrawColor(200, 160, 0);
-    doc.setLineWidth(0.3);
-    doc.roundedRect(leftX, columnY, leftWidth, maxHeight, 3, 3, 'FD');
-    
-    doc.setFontSize(9);
-    doc.setFont('helvetica', 'bold');
-    doc.setTextColor(100, 100, 100);
-    doc.text('FORMA DE PAGO', leftX + leftWidth/2, columnY + 5, { align: 'center' });
-    
-    doc.setDrawColor(200, 160, 0);
-    doc.setLineWidth(0.2);
-    doc.line(leftX + 5, columnY + 8, leftX + leftWidth - 5, columnY + 8);
-    
-    doc.setFontSize(9);
-    doc.setFont('helvetica', 'normal');
-    doc.setTextColor(60, 60, 60);
-    let textY = columnY + 14;
-    for (let i = 0; i < formaPagoLines.length; i++) {
-      doc.text(formaPagoLines[i], leftX + 5, textY);
-      textY += 5;
-    }
-  }
-  
-  // COLUMNA DERECHA: TARJETA DE TOTALES
-  const cardWidth = rightColWidth;
-  const cardX = pageWidth - margin - cardWidth;
-  
-  doc.setFillColor(248, 248, 248);
-  doc.setDrawColor(200, 160, 0);
-  doc.setLineWidth(0.3);
-  doc.roundedRect(cardX, columnY, cardWidth, maxHeight, 3, 3, 'FD');
-  
-  doc.setFontSize(9);
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(100, 100, 100);
-  doc.text('RESUMEN DE LA COTIZACIÓN', cardX + cardWidth/2, columnY + 5, { align: 'center' });
-  
-  doc.setDrawColor(200, 160, 0);
-  doc.setLineWidth(0.2);
-  doc.line(cardX + 5, columnY + 8, cardX + cardWidth - 5, columnY + 8);
-  
-  let y = columnY + 12;
-  doc.setFontSize(9);
-  doc.setFont('helvetica', 'normal');
-  doc.setTextColor(60, 60, 60);
-  
-  doc.text('Subtotal sin IVA:', cardX + 5, y);
-  doc.text(formatMoney(subtotal), cardX + cardWidth - 5, y, { align: 'right' });
-  y += 5;
-  
-  if (descuento > 0) {
-    doc.setTextColor(200, 100, 100);
-    doc.text(`Descuento (${descuentoPorcentaje}%):`, cardX + 5, y);
-    doc.text(`-${formatMoney(descuento)}`, cardX + cardWidth - 5, y, { align: 'right' });
-    y += 5;
-    doc.setTextColor(60, 60, 60);
-  }
-  
-  doc.text(`${modelo.ivaSumarioText || 'IVA'}:`, cardX + 5, y);
-  doc.text(formatMoney(iva), cardX + cardWidth - 5, y, { align: 'right' });
-  y += 6;
-  
-  doc.setDrawColor(0, 0, 0);
-  doc.line(cardX + 5, y - 2, cardX + cardWidth - 5, y - 2);
-  
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(11);
-  doc.setTextColor(0, 0, 0);
-  doc.text('TOTAL:', cardX + 5, y + 2);
-  doc.text(formatMoney(total), cardX + cardWidth - 5, y + 2, { align: 'right' });
-  
-  // NOTAS Y CONDICIONES
-  let notasY = columnY + maxHeight + 8;
-  if (modelo.notas) {
-    doc.setFontSize(9);
-    doc.setFont('helvetica', 'bold');
-    doc.setTextColor(0, 0, 0);
-    doc.text('NOTAS Y CONDICIONES', margin, notasY);
-    
-    doc.setFont('helvetica', 'normal');
-    doc.setTextColor(60, 60, 60);
-    const notasLines = doc.splitTextToSize(modelo.notas, contentWidth);
-    doc.text(notasLines, margin, notasY + 6);
-    notasY += 12 + (notasLines.length * 4);
-  } else {
-    notasY += 5;
-  }
-  
-  // ============================================================
-  // SECCIÓN DE FIRMAS (simplificada: solo Nombre y Cédula)
-  // ============================================================
-  let firmaY = notasY + 15;
-  
-  if (firmaY + 35 > pageHeight - 20) {
-    doc.addPage();
-    firmaY = 30;
-    const compactY = addCompactHeader(doc, modelo, doc.internal.getNumberOfPages());
-    firmaY = compactY + 10;
-  }
-  
-  
-  // Variables de layout para la sección de firmas
-  const firmaClienteX = margin;
-  const firmaClienteWidth = (pageWidth - margin * 3) / 2;
-  const firmaIngenieroX = pageWidth - margin - firmaClienteWidth;
-
-  doc.setDrawColor(180, 180, 180);
-  doc.setLineWidth(0.2);
-
-  // Firma del cliente
-  doc.line(firmaClienteX + 10, firmaY + 15, firmaClienteX + firmaClienteWidth - 10, firmaY + 15);
-  doc.setFontSize(8);
-  doc.setFont('helvetica', 'normal');
-  doc.setTextColor(100, 100, 100);
-  doc.text('Firma del Cliente', firmaClienteX + firmaClienteWidth / 2, firmaY + 20, { align: 'center' });
-  doc.text('Nombre completo:', firmaClienteX + 10, firmaY + 28);
-  doc.text('Cédula / RUC:', firmaClienteX + 10, firmaY + 35);
-  
-  doc.setDrawColor(200, 200, 200);
-
-
-  // Pre-llenar nombre y cédula del cliente
-  const nombreCliente = modelo.cliente.nombre || '';
-  doc.setFont('helvetica', 'normal');
-  doc.setTextColor(80, 80, 80);
-  doc.text(nombreCliente, firmaClienteX + 58, firmaY + 28);
-  doc.text(modelo.cliente.ruc || '', firmaClienteX + 58, firmaY + 35);
-  
-  // Firma del ingeniero
-  doc.line(firmaIngenieroX + 10, firmaY + 15, firmaIngenieroX + firmaClienteWidth - 10, firmaY + 15);
-  doc.setFontSize(8);
-  doc.setFont('helvetica', 'normal');
-  doc.setTextColor(100, 100, 100);
-  doc.text('Firma del Ingeniero', firmaIngenieroX + firmaClienteWidth / 2, firmaY + 20, { align: 'center' });
-  doc.text('Nombre completo:', firmaIngenieroX + 10, firmaY + 28);
-  doc.text('Cédula / RUC:', firmaIngenieroX + 10, firmaY + 35);
-  
-  // Pre-llenar nombre y cédula del ingeniero
-  const nombreIngeniero = modelo.elaborador || usuario?.nombre || '';
-  const rucIngeniero = modelo.ingenieroRuc || '';
-  doc.text(nombreIngeniero, firmaIngenieroX + 58, firmaY + 28);
-  doc.text(rucIngeniero, firmaIngenieroX + 58, firmaY + 35);
-  
-  _actualizarLoadingPdf('Finalizando documento...', 90);
-  await new Promise(r => setTimeout(r, 200));
-  
-  // Pie de página
-  const pageCount = doc.internal.getNumberOfPages();
-  for (let i = 1; i <= pageCount; i++) {
-    doc.setPage(i);
-    doc.setFontSize(7);
-    doc.setFont('helvetica', 'italic');
-    doc.setTextColor(120, 120, 120);
-    doc.text(
-      `SEST · Servicios Eléctricos y Seguridad Tapia`,
-      pageWidth / 2,
-      doc.internal.pageSize.getHeight() - 8,
-      { align: 'center' }
-    );
-  }
-
-  await guardarPDF(doc, `${modelo.numero}.pdf`);
-  
-  _actualizarLoadingPdf('¡Listo! Descargando…', 100);
-  await new Promise(r => setTimeout(r, 400));
-  _ocultarLoadingPdf();
-  toast('PDF descargado ✓', 'ok');
+  await generarPdfCotizacion(cotDesdeFormulario());
 }
 async function exportarPDF() {
   if (!cotActual) {
     toast('No hay cotización seleccionada', 'err');
     return;
   }
+  await generarPdfCotizacion(cotActual);
+}
+
+// Único diseño de PDF de cotización: lo usan Mis Cotizaciones, Ver y el editor
+async function generarPdfCotizacion(cot) {
 
   _mostrarLoadingPdf('Preparando documento…');
   _actualizarLoadingPdf('Cargando cotización guardada…', 15);
 
-  const modelo = construirModeloPdfGuardada(cotActual);
+  const modelo = construirModeloPdfGuardada(cot);
   // Elaborador e ingenieroRuc se toman siempre del perfil del usuario
   modelo.elaborador = (()=>{const n=usuario?.nombre||'';const a=usuario?.apellido||'';return a?`${n} ${a}`:n;})();
   modelo.ingenieroRuc = usuario?.cedula || '';
@@ -1854,7 +1500,8 @@ async function exportarPDF() {
     it.cant.toString(),
     it.unidad,
     formatMoney(it.pUnit),
-    it.ivaSi ? '15%' : 'No',
+    // Con IVA mixto solo se conoce la tasa promedio, no la de cada ítem
+    it.ivaPct <= 0 ? 'No' : IVA_OPCIONES.includes(it.ivaPct) ? it.ivaPct + '%' : '—',
     formatMoney(it.sub)
   ]);
   const tableHeaders = [['#', 'Descripción', 'Cant.', 'Unidad', 'P. unit.', 'IVA %', 'Subtotal']];
@@ -4690,10 +4337,10 @@ async function editarCotCompartida(id){
   cotEditandoId=id;
   limpiarCot(false);
   sSet('nc-numero',r.numero||'');
-  sSet('nc-fecha',(r.creado_en||new Date().toISOString()).split('T')[0]);
+  sSet('nc-fecha',fechaLocalISO(r.creado_en));
   sSet('nc-validez',r.validez_dias||30);
   sSet('nc-cliente-id',r.cliente_id||'');
-  sSet('nc-cliente',r.cliente_nombre||r.titulo||'');
+  sSet('nc-cliente',r.cliente_nombre?r.cliente_nombre+(r.cliente_empresa?` / ${r.cliente_empresa}`:''):r.titulo||'');
   sSet('nc-ruc',r.cliente_ruc||'');
   sSet('nc-telefono',r.cliente_telefono||'');
   sSet('nc-email',r.cliente_email||'');
