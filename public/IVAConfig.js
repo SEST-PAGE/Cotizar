@@ -6314,6 +6314,10 @@ function notaFilterTag(tag) {
 }
 
 // ── RENDER PRINCIPAL ─────────────────────────────────────────
+// La fecha de una nota es solo un día: leerla como hora UTC la mostraba un día antes en Ecuador
+function fechaNota(n) {
+  return n.fecha ? new Date(String(n.fecha).slice(0, 10) + 'T12:00:00') : new Date(n.creado_en);
+}
 function renderNotas(lista) {
   const el = document.getElementById('tbl-notas');
   if (!el) return;
@@ -6367,7 +6371,7 @@ function renderNotas(lista) {
   el.innerHTML = `<div style="display:grid;grid-template-columns:${cols};gap:13px">
     ${result.map(n => {
       const c = notaGetColor(n.color);
-      const fecha = new Date(n.fecha || n.creado_en).toLocaleDateString('es-EC', { day:'numeric', month:'short', year:'numeric' });
+      const fecha = fechaNota(n).toLocaleDateString('es-EC', { day:'numeric', month:'short', year:'numeric' });
       const maxChars = _notaView === 'grid' ? 110 : 80;
       const preview = (n.contenido || '').substring(0, maxChars) + ((n.contenido||'').length > maxChars ? '…' : '');
       const tagPills = (n.tags || []).map(t =>
@@ -6383,28 +6387,28 @@ function renderNotas(lista) {
           onclick="editarNota(${n.id})">
 
           <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:6px">
-            <div style="font-weight:600;font-size:14px;color:var(--t1);line-height:1.3;flex:1">${esc(n.titulo) || 'Sin título'}</div>
+            <div class="nota-tit" style="font-weight:600;font-size:14px;color:var(--t1);line-height:1.3;flex:1">${esc(n.titulo) || 'Sin título'}</div>
             <div class="nota-card-actions" onclick="event.stopPropagation()">
               <button type="button" class="btn btn-ghost btn-sm" style="padding:4px 6px"
-                onclick="notaTogglePin(${n.id})" title="${n.pinned ? 'Desfijar' : 'Fijar'}">
+                onclick="notaTogglePin(${n.id})" title="${n.pinned ? 'Desfijar' : 'Fijar'}" aria-label="${n.pinned ? 'Desfijar' : 'Fijar'}">
                 <i data-lucide="${n.pinned ? 'pin-off' : 'pin'}" style="width:13px;height:13px;color:${n.pinned ? '#378add' : 'var(--t3)'}"></i>
               </button>
               <button type="button" class="btn btn-ghost btn-sm" style="padding:4px 6px"
-                onclick="notaToggleFav(${n.id})" title="${n.fav ? 'Quitar favorito' : 'Favorito'}">
+                onclick="notaToggleFav(${n.id})" title="${n.fav ? 'Quitar favorito' : 'Favorito'}" aria-label="${n.fav ? 'Quitar favorito' : 'Favorito'}">
                 <i data-lucide="star" style="width:13px;height:13px;color:${n.fav ? '#e8a200' : 'var(--t3)'}${n.fav ? ';fill:#e8a200' : ''}"></i>
               </button>
               <button type="button" class="btn btn-danger btn-sm" style="padding:4px 6px"
-                onclick="eliminarNota(${n.id})" title="Eliminar">
+                onclick="eliminarNota(${n.id})" title="Eliminar" aria-label="Eliminar">
                 <i data-lucide="trash-2" style="width:13px;height:13px"></i>
               </button>
             </div>
           </div>
 
-          ${n.pinned ? `<div style="font-size:10px;color:${c.top};font-weight:600;margin-top:-4px;display:flex;align-items:center;gap:4px"><i data-lucide="pin" style="width:10px;height:10px"></i> Fijada</div>` : ''}
+          ${n.pinned ? `<div class="nota-fij" style="font-size:10px;color:${c.top};font-weight:600;margin-top:-4px;display:flex;align-items:center;gap:4px"><i data-lucide="pin" style="width:10px;height:10px"></i> Fijada</div>` : ''}
 
-          <div style="font-size:12.5px;color:var(--t2);line-height:1.55">${esc(preview) || '—'}</div>
+          <div class="nota-txt" style="font-size:12.5px;color:var(--t2);line-height:1.55">${esc(preview) || '—'}</div>
 
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:2px;flex-wrap:wrap">
+          <div class="nota-pie" style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:2px;flex-wrap:wrap">
             <span style="font-size:11px;color:var(--t3)">${fecha}</span>
             <div style="display:flex;align-items:center;gap:4px">
               ${folderBadge}
@@ -6412,7 +6416,7 @@ function renderNotas(lista) {
             </div>
           </div>
 
-          ${tagPills ? `<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:2px">${tagPills}</div>` : ''}
+          ${tagPills ? `<div class="nota-tags" style="display:flex;flex-wrap:wrap;gap:4px;margin-top:2px">${tagPills}</div>` : ''}
         </div>`;
     }).join('')}
   </div>`;
@@ -6436,7 +6440,7 @@ function abrirModalNota(nota = null) {
 
   const fechaDefault = nota?.fecha
     ? nota.fecha.split('T')[0]
-    : new Date().toISOString().split('T')[0];
+    : fechaLocalISO();
   document.getElementById('nota-fecha').value = fechaDefault;
 
   const folderEl = document.getElementById('nota-folder');
@@ -6461,7 +6465,7 @@ async function guardarNota() {
   const id        = document.getElementById('nota-id').value;
   const titulo    = document.getElementById('nota-titulo').value.trim();
   const contenido = document.getElementById('nota-contenido').value.trim();
-  const fecha     = document.getElementById('nota-fecha').value || new Date().toISOString().split('T')[0];
+  const fecha     = document.getElementById('nota-fecha').value || fechaLocalISO();
   const folder    = document.getElementById('nota-folder')?.value || 'Personal';
   const tagsRaw   = document.getElementById('nota-tags')?.value || '';
   const tags      = tagsRaw.split(',').map(t => t.trim()).filter(Boolean);

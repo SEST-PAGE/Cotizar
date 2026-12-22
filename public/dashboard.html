@@ -13,7 +13,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600;9..40,700&family=DM+Mono:wght@400;500&display=swap"
     rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=1.0.8" />
+  <link rel="stylesheet" href="style.css?v=1.0.9" />
   <script src="/vendor/lucide-0.460.0.min.js"></script>
   <script src="/vendor/html2pdf-0.10.1.bundle.min.js"></script>
   <script src="/vendor/jspdf-2.5.1.umd.min.js"></script>
@@ -168,7 +168,7 @@
         <button type="button" class="notas-sb-toggle" onclick="toggleNotasSidebar()" title="Carpetas y etiquetas" style="flex-shrink:0">
           <i data-lucide="panel-left" style="width:16px;height:16px"></i>
         </button>
-        <div style="flex:1;display:flex;align-items:center;gap:8px;background:#1e1e1e;border:1px solid rgba(255,255,255,0.15);border-radius:8px;padding:6px 12px">
+        <div class="notas-buscar" style="flex:1;display:flex;align-items:center;gap:8px;background:#1e1e1e;border:1px solid rgba(255,255,255,0.15);border-radius:8px;padding:6px 12px">
           <i data-lucide="search" style="width:14px;height:14px;color:#aaa;flex-shrink:0"></i>
           <input id="notas-search" placeholder="Buscar notas..." oninput="renderNotas(notas)" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" style="border:none;background:transparent;outline:none;font-size:13px;color:#fff;width:100%;font-family:inherit;caret-color:#fff;">
         </div>
@@ -2576,7 +2576,7 @@
       <!-- Overlay para cerrar el sidebar en móvil -->
       <div id="notas-sidebar-overlay" class="notas-sb-overlay" onclick="cerrarNotasSidebar()"></div>
 
-      <div
+      <div class="notas-caja"
         style="display:flex;height:calc(100vh - 56px);min-height:520px;gap:0;border:0;border-top:1px solid var(--border);border-radius:0;overflow:hidden">
 
         <!-- ── SIDEBAR ── -->
@@ -2666,7 +2666,7 @@
         <div style="flex:1;display:flex;flex-direction:column;overflow:hidden;background:var(--bg2)">
 
           <!-- Fila orden -->
-          <div style="display:flex;align-items:center;gap:5px;padding:7px 14px;border-bottom:1px solid var(--border);background:var(--bg2)">
+          <div class="notas-orden" style="display:flex;align-items:center;gap:5px;padding:7px 14px;border-bottom:1px solid var(--border);background:var(--bg2)">
             <span style="font-size:12px;color:var(--t3)">Ordenar:</span>
             <span class="nsort-chip active" data-nsort="fecha" onclick="notaSetSort(this,'fecha')">Recientes</span>
             <span class="nsort-chip" data-nsort="titulo" onclick="notaSetSort(this,'titulo')">A – Z</span>
@@ -2976,7 +2976,7 @@
   </div>
   <div id="pdf-template"></div>
   <div id="toast"></div>
-  <script src="IVAConfig.js?v=1.1.18"></script>
+  <script src="IVAConfig.js?v=1.1.19"></script>
   <!-- MODAL: Guardar cálculo de cable -->
   <div class="modal-bg" id="m-cc-guardar" onclick="if (event.target === this) closeModal('m-cc-guardar');">
     <div class="modal" style="max-width: 440px">
@@ -3401,13 +3401,13 @@
         </div>
 
         <!-- Fecha + Carpeta -->
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px">
+        <div class="nota-2" style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px">
           <div class="fld">
             <label>Fecha *</label>
             <div style="display:flex;gap:6px">
               <input type="date" id="nota-fecha" style="flex:1" />
               <button type="button" class="btn btn-ghost btn-sm"
-                onclick="document.getElementById('nota-fecha').value=new Date().toISOString().split('T')[0]"
+                onclick="document.getElementById('nota-fecha').value=fechaLocalISO()"
                 title="Hoy"><i data-lucide="calendar" style="width:14px;height:14px"></i></button>
             </div>
           </div>

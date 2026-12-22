@@ -1286,18 +1286,18 @@ mark{background:rgba(245,200,0,.2);color:var(--t1);border-radius:2px;padding:0 1
   .btn-guardar{font-weight:700}
 
   /* ── Ventanas: suben desde abajo, con título y botones siempre visibles ── */
-  :is(#m-mat,#m-cli,#m-cat,#m-ver,#m-perfil,#m-config-modulos){align-items:flex-end;padding:0;overflow:hidden}
-  :is(#m-mat,#m-cli,#m-cat,#m-ver,#m-perfil,#m-config-modulos) .modal{
+  :is(#m-mat,#m-cli,#m-cat,#m-ver,#m-perfil,#m-config-modulos,#m-nota){align-items:flex-end;padding:0;overflow:hidden}
+  :is(#m-mat,#m-cli,#m-cat,#m-ver,#m-perfil,#m-config-modulos,#m-nota) .modal{
     display:flex;flex-direction:column;max-width:none!important;max-height:92vh!important;max-height:92dvh!important;
     margin:0;overflow:hidden!important;border-width:1px 0 0;border-radius:22px 22px 0 0;transform:translateY(40px);
   }
-  :is(#m-mat,#m-cli,#m-cat,#m-ver,#m-perfil,#m-config-modulos).on .modal{transform:none}
-  :is(#m-mat,#m-cli,#m-cat,#m-ver,#m-perfil,#m-config-modulos) .modal-hd{padding:14px 8px 10px 18px;flex-shrink:0}
-  :is(#m-mat,#m-cli,#m-cat,#m-ver,#m-perfil,#m-config-modulos) .modal-title{font-size:18px}
-  :is(#m-mat,#m-cli,#m-cat,#m-ver,#m-perfil,#m-config-modulos) .modal-x{width:44px;height:44px}
-  :is(#m-mat,#m-cli,#m-cat,#m-ver,#m-perfil,#m-config-modulos) .modal-body{flex:1;min-height:0;overflow-y:auto;padding:6px 18px 20px!important}
-  :is(#m-mat,#m-cli,#m-cat,#m-ver,#m-perfil,#m-config-modulos) .modal-ft{flex-shrink:0;display:flex;flex-wrap:nowrap;gap:10px;padding:12px 18px 16px;border-top:1px solid var(--bd)}
-  :is(#m-mat,#m-cli,#m-cat,#m-ver,#m-perfil,#m-config-modulos) .modal-ft .btn{flex:1;height:48px;justify-content:center;font-size:15px;border-radius:14px}
+  :is(#m-mat,#m-cli,#m-cat,#m-ver,#m-perfil,#m-config-modulos,#m-nota).on .modal{transform:none}
+  :is(#m-mat,#m-cli,#m-cat,#m-ver,#m-perfil,#m-config-modulos,#m-nota) .modal-hd{padding:14px 8px 10px 18px;flex-shrink:0}
+  :is(#m-mat,#m-cli,#m-cat,#m-ver,#m-perfil,#m-config-modulos,#m-nota) .modal-title{font-size:18px}
+  :is(#m-mat,#m-cli,#m-cat,#m-ver,#m-perfil,#m-config-modulos,#m-nota) .modal-x{width:44px;height:44px}
+  :is(#m-mat,#m-cli,#m-cat,#m-ver,#m-perfil,#m-config-modulos,#m-nota) .modal-body{flex:1;min-height:0;overflow-y:auto;padding:6px 18px 20px!important}
+  :is(#m-mat,#m-cli,#m-cat,#m-ver,#m-perfil,#m-config-modulos,#m-nota) .modal-ft{flex-shrink:0;display:flex;flex-wrap:nowrap;gap:10px;padding:12px 18px 16px;border-top:1px solid var(--bd)}
+  :is(#m-mat,#m-cli,#m-cat,#m-ver,#m-perfil,#m-config-modulos,#m-nota) .modal-ft .btn{flex:1;height:48px;justify-content:center;font-size:15px;border-radius:14px}
 
   /* Perfil y configuración */
   #m-perfil .modal-perfil-av{width:72px;height:72px;font-size:28px;margin:4px auto 20px;box-shadow:none}
@@ -1336,7 +1336,88 @@ mark{background:rgba(245,200,0,.2);color:var(--t1);border-radius:2px;padding:0 1
   .ver-tot > div{width:100%;font-size:15px}
   .ver-tot span{font-family:'Inter',sans-serif!important;font-variant-numeric:tabular-nums}
 }
+/* ── Notas en el celular ──
+   Las carpetas y etiquetas dejan de ser un panel escondido: son una fila que se desliza. */
+@media(max-width:768px){
+  #sec-notas,#m-nota{--bg2:var(--s1);--border:var(--bd2)}
+  #notas-topbar-actions{margin:0!important;gap:10px!important;min-width:0}
+  #notas-topbar-actions .notas-sb-toggle,#notas-view-btn,#notas-sidebar-overlay{display:none!important}
+  .topbar:has(#notas-topbar-actions[style*="flex"]) #topbar-actions{display:none}
+  #notas-topbar-actions .btn-acc{height:42px;padding:0 14px;font-size:14px;border-radius:12px}
+  .notas-buscar{min-width:0;height:42px;padding:0 12px!important;background:var(--s2)!important;border-color:var(--bd2)!important;border-radius:12px!important}
+  .notas-buscar:focus-within{border-color:var(--acc)!important}
+  #notas-search{min-width:0;height:40px;font-size:16px!important}
+
+  .content.content-notas{flex:0 0 auto}
+  #sec-notas .notas-caja{flex-direction:column;height:auto!important;min-height:0!important;overflow:visible!important;border-top:0!important}
+  #sec-notas .notas-caja > div:last-child{overflow:visible!important;background:none!important}
+
+  /* Carpetas y etiquetas */
+  #sec-notas #notas-sidebar{
+    position:sticky!important;top:56px;bottom:auto;z-index:50;transform:none;transition:none;
+    width:auto!important;min-width:0!important;flex-direction:row!important;align-items:center;gap:8px;
+    padding:10px 16px!important;overflow-x:auto!important;overflow-y:hidden!important;
+    background:var(--bg)!important;border:0!important;border-bottom:1px solid var(--bd)!important;box-shadow:none;scrollbar-width:none;
+  }
+  #notas-sidebar::-webkit-scrollbar{display:none}
+  #notas-sidebar > div:not(.nf-item):not(#notas-tags-sb){display:none}
+  #notas-sidebar .nf-item{flex:0 0 auto;height:40px;margin:0;padding:0 14px;gap:8px;font-size:14px;font-weight:500;background:var(--s1);border:1px solid var(--bd2);border-radius:99px}
+  #notas-sidebar .nf-item > div{margin:0!important}
+  #notas-sidebar .nf-item > div:has(svg){width:auto!important;height:auto!important;background:none!important}
+  #notas-sidebar .nf-item svg{width:16px!important;height:16px!important}
+  #notas-sidebar .nf-item span{margin:0!important;padding:0!important;background:none!important;font-size:13px!important;color:var(--t2)!important}
+  #notas-sidebar .nf-item.active{background:var(--s4);border-color:var(--bd3);color:var(--t1)}
+  #notas-tags-sb{flex:0 0 auto;flex-wrap:nowrap!important;gap:8px!important;padding:0!important}
+  #notas-tags-sb > span:not(.ntag-pill){display:none}
+  #sec-notas .ntag-pill{display:inline-flex;align-items:center;height:40px;padding:0 14px;font-size:14px;color:var(--t2)}
+  #sec-notas .ntag-pill.active{background:var(--acc-d)}
+
+  /* Orden */
+  .notas-orden{padding:10px 16px 0!important;gap:4px!important;border:0!important;background:none!important}
+  .notas-orden > span:first-child{display:none}
+  #notas-vis-count{order:-1;margin:0 auto 0 0!important;font-size:13px!important;color:var(--t2)!important}
+  #sec-notas .nsort-chip{display:inline-flex;align-items:center;height:40px;padding:0 10px;font-size:13px;color:var(--t2)}
+  #sec-notas .nsort-chip:hover,#sec-notas .nsort-chip.active{background:none;border-color:transparent;color:var(--acc);font-weight:600}
+  #sec-notas .nsort-chip:hover:not(.active){color:var(--t2);font-weight:400}
+
+  /* Tarjetas */
+  #tbl-notas{overflow:visible!important;padding:4px 16px 16px!important;background:none!important}
+  #tbl-notas > div:not(.empty){grid-template-columns:minmax(0,1fr)!important;gap:12px!important}
+  #sec-notas .nota-card{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0;padding:16px 16px 8px;border-radius:16px}
+  #sec-notas .nota-card:hover{transform:none;box-shadow:none}
+  #sec-notas .nota-card:active{border-color:var(--bd3)!important}
+  #sec-notas .nota-card > div:first-child{display:contents!important}
+  #sec-notas .nota-card > div:not(:first-child),#sec-notas .nota-tit{grid-column:1 / -1}
+  #sec-notas .nota-tit{order:1;font-size:16px!important;overflow-wrap:anywhere}
+  #sec-notas .nota-fij{order:0;margin:0 0 6px!important;font-size:12px!important;color:#7FB0FF!important}
+  #sec-notas .nota-fij svg{width:13px!important;height:13px!important}
+  #sec-notas .nota-txt{order:2;margin-top:6px;font-size:14.5px!important;overflow-wrap:anywhere}
+  #sec-notas .nota-tags{order:3;gap:6px!important;margin-top:12px!important}
+  #sec-notas .nota-tags span{font-size:12px!important;padding:3px 10px!important;color:var(--t2)!important;background:rgba(255,255,255,.05)!important;border-color:transparent!important}
+  #sec-notas .nota-card > .nota-pie:not(:first-child){order:4;grid-column:1;margin:8px 0 0!important;justify-content:flex-start!important;gap:10px!important}
+  #sec-notas .nota-pie span{font-size:13px!important;color:var(--t2)!important}
+  #sec-notas .nota-pie div span{font-size:12px!important;padding:3px 10px!important;color:var(--t1)!important}
+  #sec-notas .nota-pie svg{display:none} /* la estrella ya está en los botones */
+  #sec-notas .nota-card-actions{order:5;grid-column:2;gap:0;margin:8px -10px 0 0}
+  #sec-notas .nota-card-actions .btn{width:42px;height:44px;padding:0!important;justify-content:center;background:none;border:0}
+  #sec-notas .nota-card-actions svg{width:18px!important;height:18px!important}
+  #tbl-notas .empty{padding:56px 24px}
+  #tbl-notas .empty p{font-size:15px}
+  #tbl-notas .empty p + p{font-size:14px!important}
+  #tbl-notas .empty .btn{height:46px;padding:0 20px;font-size:15px;border-radius:12px}
+
+  /* Editor */
+  #m-nota #nota-titulo{height:50px;font-size:18px}
+  #m-nota #nota-contenido{min-height:32vh;font-size:16px}
+  #m-nota .nota-2{grid-template-columns:minmax(0,1fr)!important}
+  #m-nota .nota-2 .btn{width:46px;height:46px;justify-content:center;border-radius:12px}
+  #m-nota .fld label span{font-size:13px}
+  #nota-color-picker{flex:1;justify-content:space-between;max-width:300px}
+  #nota-color-picker .ncolor-dot{width:36px!important;height:36px!important}
+  #nota-color-picker .ncolor-dot.sel{transform:none;border-color:var(--t1)!important;box-shadow:0 0 0 3px var(--s5)}
+}
 @media(max-width:360px){
+  #sec-notas #notas-sidebar{top:48px}
   .bnav button{font-size:10px}
   #sec-nueva-cot .cot-tab{flex:1 1 auto;font-size:13px;gap:6px}
   #sec-nueva-cot .nc-mat-tools > *{padding:0 8px!important;font-size:12px}
