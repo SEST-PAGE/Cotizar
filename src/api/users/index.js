@@ -15,7 +15,7 @@ export async function onRequest({ request, env }) {
     if (request.method === 'GET') {
       if (todos === '1') {
         const rows = await sql`
-          SELECT id, nombre, COALESCE(apellido,'') AS apellido, COALESCE(cedula,'') AS cedula, COALESCE(ruc,'') AS ruc, COALESCE(direccion,'') AS direccion, COALESCE(telefono,'') AS telefono, email, rol,
+          SELECT id, nombre, COALESCE(apellido,'') AS apellido, COALESCE(cedula,'') AS cedula, COALESCE(ruc,'') AS ruc, COALESCE(direccion,'') AS direccion, COALESCE(telefono,'') AS telefono, COALESCE(empresa_email,'') AS empresa_email, email, rol,
                  COALESCE(permisos,'vendedor') AS permisos,
                  COALESCE(compartir_datos,false) AS compartir_datos,
                  COALESCE(compartir_cotizaciones,false) AS compartir_cotizaciones,
@@ -31,7 +31,7 @@ export async function onRequest({ request, env }) {
       }
       if (!isPrincipalAdmin) return json({ error: 'Solo el administrador puede gestionar usuarios' }, 403);
       const rows = await sql`
-        SELECT id, nombre, COALESCE(apellido,'') AS apellido, COALESCE(cedula,'') AS cedula, COALESCE(ruc,'') AS ruc, COALESCE(direccion,'') AS direccion, COALESCE(telefono,'') AS telefono, email, rol,
+        SELECT id, nombre, COALESCE(apellido,'') AS apellido, COALESCE(cedula,'') AS cedula, COALESCE(ruc,'') AS ruc, COALESCE(direccion,'') AS direccion, COALESCE(telefono,'') AS telefono, COALESCE(empresa_email,'') AS empresa_email, email, rol,
                COALESCE(permisos,'vendedor') AS permisos,
                COALESCE(compartir_datos,false) AS compartir_datos,
                COALESCE(compartir_cotizaciones,false) AS compartir_cotizaciones,
@@ -46,10 +46,10 @@ export async function onRequest({ request, env }) {
       const targetId = toInt(id);
       if (!targetId) return json({ error: 'ID requerido' }, 400);
       const body = await parseBody(request);
-      const { nombre, apellido, cedula, ruc, direccion, telefono, email, rol, permisos, compartir_datos, compartir_cotizaciones, compartir_clientes, compartir_con } = body;
+      const { nombre, apellido, cedula, ruc, direccion, telefono, email, empresa_email, rol, permisos, compartir_datos, compartir_cotizaciones, compartir_clientes, compartir_con } = body;
 
       // ── Perfil propio ──
-      if (targetId === user.id && (nombre !== undefined || apellido !== undefined || cedula !== undefined || ruc !== undefined || direccion !== undefined || telefono !== undefined || email !== undefined)) {
+      if (targetId === user.id && (nombre !== undefined || apellido !== undefined || cedula !== undefined || ruc !== undefined || direccion !== undefined || telefono !== undefined || email !== undefined || empresa_email !== undefined)) {
         const n = nombre !== undefined ? text(nombre, 100, 'Nombre') : null;
         if (nombre !== undefined && !n) return json({ error: 'El nombre no puede estar vacío' }, 400);
         const a = apellido !== undefined ? text(apellido, 100, 'Apellido') : null;
@@ -62,6 +62,9 @@ export async function onRequest({ request, env }) {
           e = text(email, 150, 'Email').toLowerCase();
           if (!isEmail(e)) return json({ error: 'Email inválido' }, 400);
         }
+        // Correo de la empresa (sale en el PDF); no tiene relación con el de inicio de sesión
+        const ee = empresa_email !== undefined ? text(empresa_email, 150, 'Correo de la empresa') : null;
+        if (ee && !isEmail(ee)) return json({ error: 'Correo de la empresa inválido' }, 400);
         const r = await sql`
           UPDATE usuarios SET
             nombre   = COALESCE(${n}, nombre),
@@ -70,9 +73,10 @@ export async function onRequest({ request, env }) {
             ruc      = COALESCE(${rc}, COALESCE(ruc,'')),
             direccion = COALESCE(${di}, COALESCE(direccion,'')),
             telefono = COALESCE(${te}, COALESCE(telefono,'')),
+            empresa_email = COALESCE(${ee}, COALESCE(empresa_email,'')),
             email    = COALESCE(${e}, email)
           WHERE id = ${targetId}
-          RETURNING id, nombre, COALESCE(apellido,'') AS apellido, COALESCE(cedula,'') AS cedula, COALESCE(ruc,'') AS ruc, COALESCE(direccion,'') AS direccion, COALESCE(telefono,'') AS telefono, email, rol,
+          RETURNING id, nombre, COALESCE(apellido,'') AS apellido, COALESCE(cedula,'') AS cedula, COALESCE(ruc,'') AS ruc, COALESCE(direccion,'') AS direccion, COALESCE(telefono,'') AS telefono, COALESCE(empresa_email,'') AS empresa_email, email, rol,
                     COALESCE(permisos,'vendedor') AS permisos,
                     COALESCE(compartir_datos,false) AS compartir_datos,
                     COALESCE(compartir_cotizaciones,false) AS compartir_cotizaciones,

@@ -6442,6 +6442,7 @@ function ensureSchema(sql) {
         sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS ruc VARCHAR(20) DEFAULT ''`,
         sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS direccion VARCHAR(250) DEFAULT ''`,
         sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS telefono VARCHAR(30) DEFAULT ''`,
+        sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS empresa_email VARCHAR(150) DEFAULT ''`,
         sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS compartir_datos BOOLEAN DEFAULT false`,
         sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS compartir_cotizaciones BOOLEAN DEFAULT false`,
         sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS compartir_clientes BOOLEAN DEFAULT false`,

@@ -6357,6 +6357,7 @@ function ensureSchema(sql) {
         sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS ruc VARCHAR(20) DEFAULT ''`,
         sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS direccion VARCHAR(250) DEFAULT ''`,
         sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS telefono VARCHAR(30) DEFAULT ''`,
+        sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS empresa_email VARCHAR(150) DEFAULT ''`,
         sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS compartir_datos BOOLEAN DEFAULT false`,
         sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS compartir_cotizaciones BOOLEAN DEFAULT false`,
         sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS compartir_clientes BOOLEAN DEFAULT false`,
@@ -6496,7 +6497,7 @@ async function onRequest({ request, env }) {
       return json({ error: "Demasiados intentos fallidos. Intenta de nuevo en 15 minutos." }, 429);
     }
     const users = await sql`
-      SELECT id, nombre, COALESCE(apellido,'') AS apellido, COALESCE(cedula,'') AS cedula, COALESCE(ruc,'') AS ruc, COALESCE(direccion,'') AS direccion, COALESCE(telefono,'') AS telefono,
+      SELECT id, nombre, COALESCE(apellido,'') AS apellido, COALESCE(cedula,'') AS cedula, COALESCE(ruc,'') AS ruc, COALESCE(direccion,'') AS direccion, COALESCE(telefono,'') AS telefono, COALESCE(empresa_email,'') AS empresa_email,
              email, password_hash, rol, COALESCE(permisos,'vendedor') AS permisos,
              COALESCE(token_version,0) AS tv
       FROM usuarios WHERE email=${email} AND activo=true`;
@@ -6522,6 +6523,7 @@ async function onRequest({ request, env }) {
       ruc: user.ruc,
       direccion: user.direccion,
       telefono: user.telefono,
+      empresa_email: user.empresa_email,
       email: user.email,
       rol: user.rol,
       permisos: user.permisos

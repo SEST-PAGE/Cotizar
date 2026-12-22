@@ -2921,7 +2921,7 @@
       </div>
       <div class="modal-body" style="padding-top: 20px">
         <div class="modal-perfil-av" id="perfil-av-big">?</div>
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px">
+        <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px">
           <div class="fld">
             <label>Nombre *</label><input id="perfil-nombre" placeholder="Tu nombre" />
           </div>
@@ -2934,14 +2934,19 @@
           <input id="perfil-cedula" placeholder="Número de identificación"
             style="font-family: &quot;DM Mono&quot;, monospace" />
         </div>
+        <div class="fld" style="margin-top: 12px">
+          <label>Correo del usuario</label>
+          <input id="perfil-email" placeholder="correo@ejemplo.com" type="email" autocomplete="email" />
+          <div style="font-size: 11px; color: var(--t3); margin-top: 4px">Con este correo inicias sesión.</div>
+        </div>
         <div style="margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--bdr, #ccc);
             font-size: 12px; font-weight: 700; letter-spacing: .08em;
             text-transform: uppercase; color: var(--t2, #888)">
            Datos de la empresa
         </div>
         <div class="fld" style="margin-top: 12px">
-          <label>Correo electrónico</label>
-          <input id="perfil-email" placeholder="correo@ejemplo.com" type="email" autocomplete="email" />
+          <label>Correo de la empresa</label>
+          <input id="perfil-empresa-email" placeholder="empresa@ejemplo.com" type="email" maxlength="150" autocomplete="off" />
         </div>
         <div class="fld" style="margin-top: 12px">
           <label>RUC</label>
@@ -2970,7 +2975,7 @@
   </div>
   <div id="pdf-template"></div>
   <div id="toast"></div>
-  <script src="IVAConfig.js?v=1.1.10"></script>
+  <script src="IVAConfig.js?v=1.1.11"></script>
   <!-- MODAL: Guardar cálculo de cable -->
   <div class="modal-bg" id="m-cc-guardar" onclick="if (event.target === this) closeModal('m-cc-guardar');">
     <div class="modal" style="max-width: 440px">

@@ -1308,7 +1308,7 @@ function datosEmpresaPdf(){
     ruc:(usuario?.ruc||'').trim(),
     dir:(usuario?.direccion||'').trim(),
     tel:(usuario?.telefono||'').trim(),
-    email:(usuario?.email||'').trim()
+    email:(usuario?.empresa_email||'').trim()
   };
 }
 
@@ -1839,6 +1839,7 @@ function abrirEditarPerfil(){
   if(s('perfil-apellido'))s('perfil-apellido').value=usuario?.apellido||'';
   if(s('perfil-cedula'))s('perfil-cedula').value=usuario?.cedula||'';
   if(s('perfil-email'))s('perfil-email').value=usuario?.email||'';
+  if(s('perfil-empresa-email'))s('perfil-empresa-email').value=usuario?.empresa_email||'';
   if(s('perfil-ruc'))s('perfil-ruc').value=usuario?.ruc||'';
   if(s('perfil-direccion'))s('perfil-direccion').value=usuario?.direccion||'';
   if(s('perfil-telefono'))s('perfil-telefono').value=usuario?.telefono||'';
@@ -1853,6 +1854,7 @@ async function guardarPerfil(){
   const apellido=(document.getElementById('perfil-apellido')?.value||'').trim();
   const cedula=(document.getElementById('perfil-cedula')?.value||'').trim();
   const emailInput=(document.getElementById('perfil-email')?.value||'').trim();
+  const empresa_email=(document.getElementById('perfil-empresa-email')?.value||'').trim();
   const ruc=(document.getElementById('perfil-ruc')?.value||'').trim();
   const direccion=(document.getElementById('perfil-direccion')?.value||'').trim();
   const telefono=(document.getElementById('perfil-telefono')?.value||'').trim();
@@ -1870,7 +1872,7 @@ async function guardarPerfil(){
   const btn=document.getElementById('btn-save-perfil');
   if(btn){btn.disabled=true;btn.innerHTML='<i data-lucide="loader-2" style="width:14px;height:14px"></i> Guardando…';refreshIcons();}
 
-  const body={nombre,apellido:apellido||'',cedula:cedula||'',email,ruc,direccion,telefono};
+  const body={nombre,apellido:apellido||'',cedula:cedula||'',email,empresa_email,ruc,direccion,telefono};
   const r=await api(`users?id=${usuario.id}`,{method:'PUT',body:JSON.stringify(body)});
 
   if(btn){btn.disabled=false;btn.innerHTML='<i data-lucide="save" style="width:14px;height:14px"></i> Guardar';refreshIcons();}

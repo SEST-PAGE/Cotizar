@@ -6442,6 +6442,7 @@ function ensureSchema(sql) {
         sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS ruc VARCHAR(20) DEFAULT ''`,
         sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS direccion VARCHAR(250) DEFAULT ''`,
         sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS telefono VARCHAR(30) DEFAULT ''`,
+        sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS empresa_email VARCHAR(150) DEFAULT ''`,
         sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS compartir_datos BOOLEAN DEFAULT false`,
         sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS compartir_cotizaciones BOOLEAN DEFAULT false`,
         sql`ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS compartir_clientes BOOLEAN DEFAULT false`,
@@ -6573,7 +6574,7 @@ async function onRequest({ request, env }) {
     if (request.method === "GET") {
       if (todos === "1") {
         const rows2 = await sql`
-          SELECT id, nombre, COALESCE(apellido,'') AS apellido, COALESCE(cedula,'') AS cedula, COALESCE(ruc,'') AS ruc, COALESCE(direccion,'') AS direccion, COALESCE(telefono,'') AS telefono, email, rol,
+          SELECT id, nombre, COALESCE(apellido,'') AS apellido, COALESCE(cedula,'') AS cedula, COALESCE(ruc,'') AS ruc, COALESCE(direccion,'') AS direccion, COALESCE(telefono,'') AS telefono, COALESCE(empresa_email,'') AS empresa_email, email, rol,
                  COALESCE(permisos,'vendedor') AS permisos,
                  COALESCE(compartir_datos,false) AS compartir_datos,
                  COALESCE(compartir_cotizaciones,false) AS compartir_cotizaciones,
@@ -6586,7 +6587,7 @@ async function onRequest({ request, env }) {
       }
       if (!isPrincipalAdmin) return json({ error: "Solo el administrador puede gestionar usuarios" }, 403);
       const rows = await sql`
-        SELECT id, nombre, COALESCE(apellido,'') AS apellido, COALESCE(cedula,'') AS cedula, COALESCE(ruc,'') AS ruc, COALESCE(direccion,'') AS direccion, COALESCE(telefono,'') AS telefono, email, rol,
+        SELECT id, nombre, COALESCE(apellido,'') AS apellido, COALESCE(cedula,'') AS cedula, COALESCE(ruc,'') AS ruc, COALESCE(direccion,'') AS direccion, COALESCE(telefono,'') AS telefono, COALESCE(empresa_email,'') AS empresa_email, email, rol,
                COALESCE(permisos,'vendedor') AS permisos,
                COALESCE(compartir_datos,false) AS compartir_datos,
                COALESCE(compartir_cotizaciones,false) AS compartir_cotizaciones,
@@ -6600,31 +6601,34 @@ async function onRequest({ request, env }) {
       const targetId = toInt(id);
       if (!targetId) return json({ error: "ID requerido" }, 400);
       const body = await parseBody(request);
-      const { nombre, apellido, cedula, ruc, direccion, telefono, email, rol, permisos, compartir_datos, compartir_cotizaciones, compartir_clientes, compartir_con } = body;
-      if (targetId === user.id && (nombre !== void 0 || apellido !== void 0 || cedula !== void 0 || ruc !== void 0 || direccion !== void 0 || telefono !== void 0 || email !== void 0)) {
+      const { nombre, apellido, cedula, ruc, direccion, telefono, email, empresa_email, rol, permisos, compartir_datos, compartir_cotizaciones, compartir_clientes, compartir_con } = body;
+      if (targetId === user.id && (nombre !== void 0 || apellido !== void 0 || cedula !== void 0 || ruc !== void 0 || direccion !== void 0 || telefono !== void 0 || email !== void 0 || empresa_email !== void 0)) {
         const n = nombre !== void 0 ? text(nombre, 100, "Nombre") : null;
         if (nombre !== void 0 && !n) return json({ error: "El nombre no puede estar vac\xEDo" }, 400);
         const a2 = apellido !== void 0 ? text(apellido, 100, "Apellido") : null;
         const c = cedula !== void 0 ? text(cedula, 20, "C\xE9dula") : null;
         const rc = ruc !== void 0 ? text(ruc, 20, "RUC") : null;
-        const di = direccion !== void 0 ? text(direccion, 250, "Direcci\xF3n") : null;
+        const di2 = direccion !== void 0 ? text(direccion, 250, "Direcci\xF3n") : null;
         const te = telefono !== void 0 ? text(telefono, 30, "Tel\xE9fono") : null;
         let e = null;
         if (email !== void 0) {
           e = text(email, 150, "Email").toLowerCase();
           if (!isEmail(e)) return json({ error: "Email inv\xE1lido" }, 400);
         }
+        const ee = empresa_email !== void 0 ? text(empresa_email, 150, "Correo de la empresa") : null;
+        if (ee && !isEmail(ee)) return json({ error: "Correo de la empresa inv\xE1lido" }, 400);
         const r = await sql`
           UPDATE usuarios SET
             nombre   = COALESCE(${n}, nombre),
             apellido = COALESCE(${a2}, COALESCE(apellido,'')),
             cedula   = COALESCE(${c}, COALESCE(cedula,'')),
             ruc      = COALESCE(${rc}, COALESCE(ruc,'')),
-            direccion = COALESCE(${di}, COALESCE(direccion,'')),
+            direccion = COALESCE(${di2}, COALESCE(direccion,'')),
             telefono = COALESCE(${te}, COALESCE(telefono,'')),
+            empresa_email = COALESCE(${ee}, COALESCE(empresa_email,'')),
             email    = COALESCE(${e}, email)
           WHERE id = ${targetId}
-          RETURNING id, nombre, COALESCE(apellido,'') AS apellido, COALESCE(cedula,'') AS cedula, COALESCE(ruc,'') AS ruc, COALESCE(direccion,'') AS direccion, COALESCE(telefono,'') AS telefono, email, rol,
+          RETURNING id, nombre, COALESCE(apellido,'') AS apellido, COALESCE(cedula,'') AS cedula, COALESCE(ruc,'') AS ruc, COALESCE(direccion,'') AS direccion, COALESCE(telefono,'') AS telefono, COALESCE(empresa_email,'') AS empresa_email, email, rol,
                     COALESCE(permisos,'vendedor') AS permisos,
                     COALESCE(compartir_datos,false) AS compartir_datos,
                     COALESCE(compartir_cotizaciones,false) AS compartir_cotizaciones,
