@@ -170,7 +170,7 @@ export async function onRequest({ request, env }) {
           WITH u AS (
             UPDATE cotizaciones SET
               titulo=COALESCE(${titulo || null},titulo), descripcion=COALESCE(${descripcion},descripcion),
-              notas=COALESCE(${notas},notas), cliente_id=COALESCE(${cliId},cliente_id),
+              notas=COALESCE(${notas},notas), cliente_id=CASE WHEN ${b.cliente_id !== undefined}::boolean THEN ${cliId}::int ELSE cliente_id END,
               subtotal=${t.sub}, descuento_pct=${dp}, descuento_valor=${t.dv},
               iva_pct=${ip}, iva_valor=${t.iv}, total=${t.total},
               validez_dias=COALESCE(${validez},validez_dias), actualizado_en=NOW()
