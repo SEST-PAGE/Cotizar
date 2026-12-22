@@ -240,7 +240,7 @@ function ir(sec){
   // pesado de cada secci\u00f3n (listas largas, tablas) se difiere un
   // fotograma para que el clic se sienta inmediato en vez de "tieso".
   requestAnimationFrame(()=>{
-    if(sec==='materiales')renderMats(mats);
+    if(sec==='materiales')filtrarMats();
     if(sec==='calculadora')initCalculadora();
     if(sec==='clientes')renderClis(clis);
     if(sec==='cotizaciones')renderCots(cots);
@@ -420,28 +420,29 @@ function cotDetailHTML(c){
 /* MATERIALES GESTIÓN */
 function filtrarMats(){const q=sGet('bm'),cat=sGet('bm-cat');let l=mats;if(cat)l=l.filter(m=>String(m.categoria_id)===cat);if(q)l=l.filter(m=>match(`${m.nombre} ${m.codigo} ${m.categoria_nombre||''}`,q));renderMats(l);}
 function renderMats(lista){
-  const el=document.getElementById('tbl-mats');
+  const el=document.getElementById('tbl-mats');renderBarraCot();
   if(!lista.length){el.innerHTML='<div class="empty"><div class="empty-ico" style="display:flex;justify-content:center;color:var(--t3)"><i data-lucide="package" style="width:36px;height:36px"></i></div><p>Sin materiales que coincidan</p></div>';refreshIcons();return;}
   const adminCols=isAdmin?`<th>P. Costo</th><th>P. Venta</th><th>Margen</th><th>Stock</th>`:'';
-  el.innerHTML=`<table><thead><tr><th>C\u00f3digo</th><th>Nombre</th><th>Categor\u00eda</th><th>Unidad</th>${adminCols}<th></th></tr></thead>
+  el.innerHTML=`<div class="mt-n">${lista.length} ${lista.length===1?'material':'materiales'}</div><table class="mat-tbl"><thead><tr><th>C\u00f3digo</th><th>Nombre</th><th>Categor\u00eda</th><th>Unidad</th>${adminCols}<th></th></tr></thead>
   <tbody>${lista.map(m=>{
     const margen=parseFloat(m.margen_ganancia||0).toFixed(1);
     const margenColor=parseFloat(margen)>=20?'var(--ok)':parseFloat(margen)>=10?'var(--acc)':'var(--err)';
     const adminTds=isAdmin?`
-      <td style="font-family:'DM Mono',monospace;font-size:12px;color:var(--t2)">$${parseFloat(m.precio_costo||0).toFixed(2)}</td>
-      <td style="font-family:'DM Mono',monospace;font-size:12px;font-weight:700;color:var(--acc)">$${parseFloat(m.precio_venta||0).toFixed(2)}</td>
-      <td><span style="font-size:12px;font-weight:700;color:${margenColor}">${margen}%</span></td>
-      <td style="font-family:'DM Mono',monospace;font-size:12px;color:var(--t3)">${m.stock||0}</td>`:'';
+      <td class="mt-dato" data-l="Costo" style="font-family:'DM Mono',monospace;font-size:12px;color:var(--t2)">$${parseFloat(m.precio_costo||0).toFixed(2)}</td>
+      <td class="mt-venta" style="font-family:'DM Mono',monospace;font-size:12px;font-weight:700;color:var(--acc)">$${parseFloat(m.precio_venta||0).toFixed(2)}</td>
+      <td class="mt-dato" data-l="Margen"><span style="font-size:12px;font-weight:700;color:${margenColor}">${margen}%</span></td>
+      <td class="mt-dato" data-l="Stock" style="font-family:'DM Mono',monospace;font-size:12px;color:var(--t3)">${m.stock||0}</td>`:'';
     return`<tr>
-    <td><span style="font-family:'DM Mono',monospace;font-size:12px;color:var(--acc)">${esc(m.codigo)}</span></td>
-    <td style="font-weight:500">${esc(m.nombre)}</td>
-    <td><span style="font-size:12px;color:var(--t3)">${esc(m.categoria_nombre||'\u2014')}</span></td>
-    <td style="color:var(--t3);font-size:12px">${esc(m.unidad)}</td>
+    <td class="mt-cod"><span style="font-family:'DM Mono',monospace;font-size:12px;color:var(--acc)">${esc(m.codigo)}</span></td>
+    <td class="mt-nom" style="font-weight:500">${esc(m.nombre)}</td>
+    <td class="mt-cat"><span style="font-size:12px;color:var(--t3)">${esc(m.categoria_nombre||'\u2014')}</span></td>
+    <td class="mt-uni" style="color:var(--t3);font-size:12px">${esc(m.unidad)}</td>
     ${adminTds}
-    <td><div style="display:flex;gap:5px;align-items:center;flex-wrap:nowrap">
-      <button type="button" class="btn btn-ok btn-sm" onclick="addItem(${m.id});ir('nueva-cot');irSubTab('cotizacion');toast('Agregado \u2713','ok')"><i data-lucide="plus" style="width:14px;height:14px"></i> Cot.</button>
-      ${isAdmin?`<button type="button" class="btn btn-ghost btn-sm" onclick="editarMat(${m.id})" title="Editar"><i data-lucide="pencil" style="width:14px;height:14px"></i></button>`:''}
-      ${isAdmin?`<button type="button" class="btn btn-danger btn-sm" onclick="eliminarMat(${m.id})" title="Eliminar"><i data-lucide="trash-2" style="width:14px;height:14px"></i></button>`:''}
+    <td class="mt-acc"><div style="display:flex;gap:5px;align-items:center;flex-wrap:nowrap">
+      <span class="mt-cot" data-mat="${m.id}">${pasoCotHTML(m.id)}</span>
+      <button type="button" class="btn btn-ok btn-sm mt-web" onclick="addItem(${m.id});ir('nueva-cot');irSubTab('cotizacion');toast('Agregado \u2713','ok')"><i data-lucide="plus" style="width:14px;height:14px"></i> Cot.</button>
+      ${isAdmin?`<button type="button" class="btn btn-ghost btn-sm" onclick="editarMat(${m.id})" title="Editar" aria-label="Editar"><i data-lucide="pencil" style="width:14px;height:14px"></i></button>`:''}
+      ${isAdmin?`<button type="button" class="btn btn-danger btn-sm" onclick="eliminarMat(${m.id})" title="Eliminar" aria-label="Eliminar"><i data-lucide="trash-2" style="width:14px;height:14px"></i></button>`:''}
     </div></td>
   </tr>`;}).join('')}</tbody></table>`;
   refreshIcons();
@@ -581,24 +582,24 @@ function renderNcMats(lista){
   const q=sGet('nc-bm');
   const addedIds=new Set(cotItems.map(i=>i.material_id));
   const adminCols=isAdmin?`<th>P. Costo</th><th>Margen</th>`:'';
-  el.innerHTML=`<table><thead><tr><th>C\u00f3digo</th><th>Nombre</th><th>Categor\u00eda</th><th>Unidad</th>${adminCols}<th>P. Venta</th><th></th></tr></thead>
+  el.innerHTML=`<div class="mt-n">${lista.length} ${lista.length===1?'material':'materiales'}</div><table class="mat-tbl"><thead><tr><th>C\u00f3digo</th><th>Nombre</th><th>Categor\u00eda</th><th>Unidad</th>${adminCols}<th>P. Venta</th><th></th></tr></thead>
   <tbody>${lista.map(m=>{
     const added=addedIds.has(m.id);
     const margen=parseFloat(m.margen_ganancia||0).toFixed(1);
     const margenColor=parseFloat(margen)>=20?'var(--ok)':parseFloat(margen)>=10?'var(--acc)':'var(--err)';
     const adminTds=isAdmin?`
-      <td style="font-family:'DM Mono',monospace;font-size:12px;color:var(--t2)">$${parseFloat(m.precio_costo||0).toFixed(2)}</td>
-      <td><span style="font-size:12px;font-weight:700;color:${margenColor}">${margen}%</span></td>`:'';
+      <td class="mt-dato" data-l="Costo" style="font-family:'DM Mono',monospace;font-size:12px;color:var(--t2)">$${parseFloat(m.precio_costo||0).toFixed(2)}</td>
+      <td class="mt-dato" data-l="Margen"><span style="font-size:12px;font-weight:700;color:${margenColor}">${margen}%</span></td>`:'';
     return`<tr style="${added?'background:rgba(34,197,94,.06);':''}">
-    <td><span style="font-family:'DM Mono',monospace;font-size:12px;color:var(--acc)">${esc(m.codigo)}</span></td>
-    <td style="font-weight:500">${q?resaltar(m.nombre,q):esc(m.nombre)}${added?` <span style="display:inline-flex;align-items:center;gap:3px;background:rgba(34,197,94,.15);border:1px solid rgba(34,197,94,.3);color:var(--ok);font-size:10px;font-weight:700;padding:1px 6px;border-radius:99px;vertical-align:middle;margin-left:4px"><i data-lucide="check" style="width:10px;height:10px;stroke-width:3"></i> EN COT.</span>`:''}</td>
-    <td><span style="font-size:12px;color:var(--t3)">${esc(m.categoria_nombre||'\u2014')}</span></td>
-    <td style="color:var(--t3);font-size:12px">${esc(m.unidad)}</td>
+    <td class="mt-cod"><span style="font-family:'DM Mono',monospace;font-size:12px;color:var(--acc)">${esc(m.codigo)}</span></td>
+    <td class="mt-nom" style="font-weight:500">${q?resaltar(m.nombre,q):esc(m.nombre)}${added?` <span class="mt-web" style="display:inline-flex;align-items:center;gap:3px;background:rgba(34,197,94,.15);border:1px solid rgba(34,197,94,.3);color:var(--ok);font-size:10px;font-weight:700;padding:1px 6px;border-radius:99px;vertical-align:middle;margin-left:4px"><i data-lucide="check" style="width:10px;height:10px;stroke-width:3"></i> EN COT.</span>`:''}</td>
+    <td class="mt-cat"><span style="font-size:12px;color:var(--t3)">${esc(m.categoria_nombre||'\u2014')}</span></td>
+    <td class="mt-uni" style="color:var(--t3);font-size:12px">${esc(m.unidad)}</td>
     ${adminTds}
-    <td style="font-family:'DM Mono',monospace;font-weight:700;color:var(--acc)">$${parseFloat(m.precio_venta).toFixed(2)}</td>
-    <td>${added
-      ?`<div style="display:flex;gap:5px"><button type="button" class="btn btn-ok btn-sm" onclick="addItem(${m.id});toast('+1 unidad \u2713','ok')"><i data-lucide="plus" style="width:14px;height:14px"></i> +1</button><button type="button" class="btn btn-danger btn-sm" onclick="quitarItemPorMatId(${m.id});toast('Quitado','ok')" title="Quitar"><i data-lucide="x" style="width:13px;height:13px"></i></button></div>`
-      :`<button type="button" class="btn btn-ok btn-sm" onclick="addItem(${m.id});toast('Agregado \u2713','ok')"><i data-lucide="plus" style="width:14px;height:14px"></i> Agregar</button>`
+    <td class="mt-venta" style="font-family:'DM Mono',monospace;font-weight:700;color:var(--acc)">$${parseFloat(m.precio_venta).toFixed(2)}</td>
+    <td class="mt-acc"><span class="mt-cot">${pasoCotHTML(m.id)}</span>${added
+      ?`<div class="mt-web" style="display:flex;gap:5px"><button type="button" class="btn btn-ok btn-sm" onclick="addItem(${m.id});toast('+1 unidad \u2713','ok')"><i data-lucide="plus" style="width:14px;height:14px"></i> +1</button><button type="button" class="btn btn-danger btn-sm" onclick="quitarItemPorMatId(${m.id});toast('Quitado','ok')" title="Quitar"><i data-lucide="x" style="width:13px;height:13px"></i></button></div>`
+      :`<button type="button" class="btn btn-ok btn-sm mt-web" onclick="addItem(${m.id});toast('Agregado \u2713','ok')"><i data-lucide="plus" style="width:14px;height:14px"></i> Agregar</button>`
     }</td>
   </tr>`;}).join('')}</tbody></table>`;
   refreshIcons();
@@ -615,6 +616,27 @@ function addItem(matId){
 function quitarItemPorMatId(matId){
   cotItems=cotItems.filter(i=>i.material_id!==matId);
   renderItems();calcTotals();renderNcMats();
+}
+// Celular: agregar desde el catálogo sin salir de él. Con el material ya en la cotización se vuelve − cantidad +
+function pasoCotHTML(matId){
+  const it=cotItems.find(i=>i.material_id===matId);
+  if(!it)return`<button type="button" class="btn btn-ok" onclick="pasoCot(${matId},1)">+ Agregar a cotización</button>`;
+  return`<span class="mt-paso"><button type="button" class="if-paso" aria-label="Quitar uno" onclick="pasoCot(${matId},-1)">−</button><b>${it.cantidad} en cotización</b><button type="button" class="if-paso" aria-label="Agregar uno" onclick="pasoCot(${matId},1)">+</button></span>`;
+}
+function pasoCot(matId,paso){
+  const it=cotItems.find(i=>i.material_id===matId);
+  if(paso>0)addItem(matId);
+  else if(it&&it.cantidad>1){it.cantidad--;renderItems();calcTotals();renderNcMats();}
+  else quitarItemPorMatId(matId);
+  const celda=document.querySelector(`#tbl-mats [data-mat="${matId}"]`);
+  if(celda)celda.innerHTML=pasoCotHTML(matId);
+  renderBarraCot();
+}
+function renderBarraCot(){
+  const el=document.getElementById('mat-barra');if(!el)return;
+  const n=cotItems.length;
+  el.hidden=!n;
+  if(n)el.innerHTML=`<span><b>${n} ${n===1?'material':'materiales'}</b><small>${cotEditandoId?'Editando '+esc(sGet('nc-numero')):'Cotización nueva'}</small></span><button type="button" class="btn btn-primary" onclick="ir('nueva-cot');irSubTab('cotizacion')">Ver cotización</button>`;
 }
 function renderItems(){
   const cont=document.getElementById('nc-items-list');if(!cont)return;

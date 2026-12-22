@@ -851,6 +851,72 @@ mark{background:rgba(245,200,0,.2);color:var(--t1);border-radius:2px;padding:0 1
   #sec-nueva-cot .nc-mat-tools > div{padding:0 14px!important}
 }
 
+/* ═══════════ CATÁLOGO DE MATERIALES ═══════════
+   Pantalla ancha: tabla. Celular (≤768px): cada fila es una tarjeta. */
+.mt-n,.mt-cot,#mat-barra{display:none}
+
+@media(max-width:768px){
+  /* Buscador y filtro siempre a mano; el título ya está en la barra de arriba */
+  #sec-materiales .card{overflow:visible;background:transparent;border:0}
+  #sec-materiales .card-head{
+    position:sticky;top:56px;z-index:50;padding:10px 4px;
+    background:var(--bg);border-bottom:1px solid var(--bd);
+  }
+  #sec-materiales .card-title{display:none!important}
+  #sec-materiales .search-wrap{flex:1 0 100%}
+  #sec-materiales #bm-cat{flex:1;min-width:0;width:0!important}
+  #sec-materiales .inp-search,#ctab-content-base-mat .inp-search{height:44px;font-size:16px;border-radius:10px;text-overflow:ellipsis}
+  #sec-materiales .card-tools .btn{height:44px;padding:0 16px;font-size:14px;border-radius:10px}
+
+  .mt-n{display:block;padding:10px 6px 8px;font-size:13px;color:var(--t2)}
+  .tbl-wrap table.mat-tbl{display:block;min-width:0}
+  .mat-tbl thead,.mat-tbl .mt-web{display:none!important}
+  .mat-tbl tbody{display:grid;gap:10px}
+  .mat-tbl tbody tr{
+    display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+    padding:12px;background:var(--s1);border:1px solid var(--bd2);border-radius:14px;
+  }
+  .mat-tbl tbody td{display:block;padding:0;min-width:0}
+  .mat-tbl .mt-cod{grid-area:1 / 1 / 2 / 4;margin-bottom:3px;overflow-wrap:anywhere}
+  .mat-tbl .mt-nom{grid-area:2 / 1 / 3 / 3;padding-right:8px!important;font-size:15px;font-weight:600!important;line-height:1.35;overflow-wrap:anywhere}
+  .mat-tbl .mt-venta{grid-area:2 / 3 / 3 / 4;text-align:right;font-size:18px!important;line-height:1.15}
+  .mat-tbl .mt-cat{grid-area:3 / 1 / 4 / 3;margin-top:4px}
+  .mat-tbl .mt-cat span{font-size:13px!important;color:var(--t2)!important}
+  .mat-tbl .mt-uni{grid-area:3 / 3 / 4 / 4;margin-top:4px;text-align:right;font-size:13px!important;color:var(--t2)!important}
+  .mat-tbl .mt-uni::before{content:"por "}
+  /* Costo, margen y stock (solo administradores) */
+  .mat-tbl .mt-dato{grid-row:4;margin-top:20px;color:var(--t1)!important;font-size:14px!important}
+  .mat-tbl .mt-dato[data-l="Costo"]{grid-column:1}
+  .mat-tbl .mt-dato[data-l="Margen"]{grid-column:2}
+  .mat-tbl .mt-dato[data-l="Stock"]{grid-column:3}
+  .mat-tbl .mt-dato span{font-size:14px!important}
+  .mat-tbl .mt-dato::before{content:attr(data-l);display:block;margin-bottom:2px;font-family:'Inter',sans-serif;font-size:12px;color:var(--t2)}
+  .mat-tbl tbody tr::after{content:"";grid-area:4 / 1 / 5 / 4;margin-top:10px;border-top:1px solid var(--bd)}
+  #nc-tbl-mats{padding:0 8px 8px}
+  /* Botones de 44px */
+  .mat-tbl .mt-acc{grid-area:5 / 1 / 6 / 4;margin-top:12px}
+  .mat-tbl .mt-acc > div{gap:8px!important}
+  .mat-tbl .mt-acc .btn{height:44px;min-width:44px;padding:0 10px;justify-content:center;font-size:14px;border-radius:10px}
+  .mt-cot{display:block;flex:1;min-width:0}
+  .mt-cot > *{width:100%}
+  .mt-paso{display:flex;align-items:center;height:44px;background:var(--ok-d);border:1px solid rgba(34,197,94,.35);border-radius:10px;overflow:hidden}
+  .mt-paso b{flex:1;min-width:0;text-align:center;font-size:13px;color:var(--ok)}
+  .mt-paso .if-paso{height:100%;color:var(--ok)}
+
+  /* Acceso a la cotización mientras se agregan materiales */
+  #mat-barra:not([hidden]){
+    position:sticky;bottom:10px;z-index:40;margin-top:10px;
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
+    padding:10px 10px 10px 14px;background:var(--s3);
+    border:1px solid rgba(245,200,0,.35);border-radius:14px;box-shadow:var(--shadow-float);
+  }
+  #mat-barra b,#mat-barra small{display:block}
+  #mat-barra b{font-size:14px}
+  #mat-barra small{font-size:12px;color:var(--t2)}
+  #mat-barra .btn{height:44px;padding:0 16px;font-size:14px;border-radius:10px}
+}
+@media(max-width:360px){#sec-materiales .card-head{top:48px}}
+
 /* ═══════════ KPI DASHBOARD ═══════════ */
 .dash-kpi-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px}
 .kpi-card{
