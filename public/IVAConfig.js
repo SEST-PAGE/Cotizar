@@ -5,7 +5,12 @@ let token=localStorage.getItem('token'),usuario=null,isAdmin=false;
 let mats=[],cats=[],clis=[],cots=[];
 let cotItems=[],cotAdic=[],cotActual=null;
 let notas=[];
-const UNIDADES=['metro','rollo','unidad','tramo 3m','caja','hora','kg','ml','par','juego','gl'];
+const UNIDADES=['unidad','metro','rollo','tramo 2m','tramo 3m','caja','paquete','bolsa','par','juego','punto','servicio','hora','kg','gl','ml'];
+// Si la unidad guardada no está en la lista se agrega: sin eso el <select> mostraría otra
+function opcionesUnidadHTML(actual){
+  const ops=!actual||UNIDADES.includes(actual)?UNIDADES:[actual,...UNIDADES];
+  return ops.map(u=>`<option${u===actual?' selected':''}>${esc(u)}</option>`).join('');
+}
 const IVA_OPCIONES=[0,5,12,15];
 
 // Guarda un PDF (objeto jsPDF) en el dispositivo. Dentro de la app nativa
@@ -447,7 +452,8 @@ function abrirModalMat(mat=null){
   sSet('mat-desc',mat?.descripcion||'');sSet('mat-stock',mat?.stock||0);sSet('mat-costo',mat?.precio_costo||'');sSet('mat-venta',mat?.precio_venta||'');
   document.getElementById('mat-err').className='alert err';
   document.getElementById('m-mat-title').textContent=mat?'Editar material':'Nuevo material';
-  if(mat?.categoria_id)sSet('mat-cat',mat.categoria_id);if(mat?.unidad)sSet('mat-unidad',mat.unidad);
+  if(mat)sSet('mat-cat',mat.categoria_id||'');
+  document.getElementById('mat-unidad').innerHTML=opcionesUnidadHTML(mat?mat.unidad||'unidad':sGet('mat-unidad')||'metro');
   openModal('m-mat');
 }
 function editarMat(id){const m=mats.find(x=>x.id===id);if(m)abrirModalMat(m);}
@@ -633,7 +639,7 @@ function filaItemHTML(lista,it,i){
         <button type="button" class="if-paso" aria-label="Agregar uno" onclick="pasoCantidad(${fila},1,this)">+</button>
       </div></div>
       <div class="if"><span class="if-l">Unidad</span><select class="item-inp item-uni" aria-label="Unidad" onchange="${lista}[${i}].unidad=this.value">
-        ${UNIDADES.map(u=>`<option${u===it.unidad?' selected':''}>${u}</option>`).join('')}
+        ${opcionesUnidadHTML(it.unidad)}
       </select></div>
       <div class="if"><span class="if-l">Precio unitario ($)</span><input class="item-inp num-plain item-prec" type="number" inputmode="decimal" value="${it.precio_unitario}" min="0" step="0.01" placeholder="${adic?'0':'Precio'}" aria-label="Precio unitario" onchange="cambiarItem(${fila},'precio_unitario',this)"/></div>
       <div class="if"><span class="if-l">IVA</span><select class="item-inp iva-sel" title="IVA" aria-label="IVA" onchange="cambiarItem(${fila},'iva_pct',this)">
