@@ -398,6 +398,7 @@ tbody td{padding:11px 14px;font-size:13px;vertical-align:middle}
 
 /* TOAST */
 #toast{
+  pointer-events:none; /* vacío queda invisible sobre la barra de abajo y se comía los toques */
   position:fixed;bottom:20px;right:20px;z-index:9999;
   background:var(--s2);border:1px solid var(--bd2);border-radius:12px;
   padding:12px 18px;font-size:13px;max-width:320px;min-width:220px;
