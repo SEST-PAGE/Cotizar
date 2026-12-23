@@ -1,6 +1,5 @@
-const API = (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform())
-  ? "https://cotizador-sest.pages.dev"
-  : window.location.origin;
+// La app de Android abre esta misma web publicada, así que el origen sirve para las dos
+const API = window.location.origin;
 let token=localStorage.getItem('token'),usuario=null,isAdmin=false;
 let mats=[],cats=[],clis=[],cots=[];
 let cotItems=[],cotAdic=[],cotActual=null;
@@ -313,6 +312,20 @@ async function cargarTodo(){
   const dc2=await api('clients?equipo=1');
   if(!isErr(dc2)&&Array.isArray(dc2)&&dc2.length) _mergeClientesCompartidos(dc2);
 }
+// App: llegó al servidor lo que se hizo sin internet (offline-sync.js)
+window.addEventListener('sest-sincronizado',async e=>{
+  const antes=cotEditandoId;
+  const real=antes<0?Number(await e.detail.idReal(antes)):antes;
+  await cargarTodo();
+  filtrarCots();filtrarClis();filtrarMats();notaUpdateSidebar();renderNotas(notas);
+  if(!(antes<0)||real<0||cotEditandoId!==antes)return;
+  // La cotización abierta ya tiene su número definitivo
+  cotEditandoId=real;
+  const c=cots.find(x=>x.id===real);if(!c)return;
+  sSet('nc-numero',c.numero);_marcarCotGuardada(c.numero);
+  const t=document.querySelector('.nc-title');
+  if(t){t.innerHTML=`<i data-lucide="pencil" style="width:26px;height:26px;stroke-width:2;color:var(--acc)"></i> ${esc(c.numero)}`;refreshIcons();}
+});
 function poblarCats(){
   ['bm-cat','mat-cat','nc-bm-cat'].forEach(id=>{
     const sel=document.getElementById(id);if(!sel)return;
@@ -988,6 +1001,7 @@ async function guardarCot(){
   setBL('btn-guardar-top',false,'Guardar');
   setBL('btn-guardar-cot',false,'Guardar Cotizaci\u00f3n');
   if(isErr(r)){toast(r.msg,'err');return;}
+  if(r.offline)r.total=totalesCot(todos,descPct).total; // guardada en el celular: el servidor aún no la calculó
   cotFirmaGuardada=firmaEnviada;
   if(cotEditandoId){
     const i=cots.findIndex(c=>c.id===cotEditandoId);

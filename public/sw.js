@@ -1,18 +1,21 @@
 // ══════════════════════════════════════════════════════════════
-//  SEST · Service Worker  v1.3
+//  SEST · Service Worker  v1.4
 //  Estrategia:
 //    • Assets estáticos  → Cache First  (rápido, offline OK)
 //    • Llamadas /api/*   → SOLO red (nunca se cachean: contienen datos privados de cada usuario)
 //    • Resto             → Network First con fallback a cache
 // ══════════════════════════════════════════════════════════════
 
-const CACHE_NAME   = 'sest-v1.3';
-const OFFLINE_PAGE = '/dashboard.html';   // fallback si no hay red
+const CACHE_NAME   = 'sest-v1.4';
+// Sin .html: Cloudflare redirige /dashboard.html y una respuesta redirigida no sirve para abrir una página
+const OFFLINE_PAGE = '/dashboard';
 
 // Archivos que se precargan al instalar el SW
 const PRECACHE_ASSETS = [
   '/',
-  '/dashboard.html',
+  '/dashboard',
+  '/style.css',
+  '/offline-sync.js',
   '/IVAConfig.js',
   '/PdfComun.js',
   '/BalanceCargas.js',
@@ -65,6 +68,9 @@ self.addEventListener('fetch', event => {
   if (!url.protocol.startsWith('http')) return;
   if (url.pathname.startsWith('/chrome-extension')) return;
 
+  // Otros sitios (fuentes de Google): los maneja el navegador
+  if (url.origin !== self.location.origin) return;
+
   // ── /api/* → solo red. NUNCA cachear: la caché no distingue usuarios y
   //    en un equipo compartido filtraría clientes/cotizaciones de otra sesión.
   if (url.pathname.startsWith('/api/')) {
@@ -95,10 +101,18 @@ async function cacheFirst(request) {
     const response = await fetch(request);
     if (response && response.status === 200) {
       const cache = await caches.open(CACHE_NAME);
-      cache.put(request, response.clone());
+      await cache.put(request, response.clone());
+      // Las versiones anteriores del mismo archivo (?v=) ya no se usan
+      const { pathname } = new URL(request.url);
+      for (const vieja of await cache.keys()) {
+        if (vieja.url !== request.url && new URL(vieja.url).pathname === pathname) cache.delete(vieja);
+      }
     }
     return response;
   } catch {
+    // Sin red y sin esa versión exacta: sirve la que haya
+    const otra = await caches.match(request, { ignoreSearch: true });
+    if (otra) return otra;
     return new Response('Recurso no disponible offline', { status: 503 });
   }
 }
@@ -127,8 +141,8 @@ async function networkFirstWithFallback(request) {
   } catch {
     const cached = await caches.match(request);
     if (cached) return cached;
-    // Fallback: mostrar dashboard cacheado
-    const fallback = await caches.match(OFFLINE_PAGE);
+    // Fallback: mostrar dashboard cacheado (solo al abrir una página)
+    const fallback = request.mode === 'navigate' && await caches.match(OFFLINE_PAGE);
     if (fallback) return fallback;
     return new Response(
       '<h1 style="font-family:sans-serif;padding:2rem">Sin conexión</h1>',
