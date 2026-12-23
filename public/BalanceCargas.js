@@ -142,6 +142,36 @@ function balProteger(b, c) {
   } else if (c.nivel === 'err') c.notas.push('Breaker pequeño para esta carga');
   return c;
 }
+// Mejor reparto de los circuitos de 120 V entre L1 y L2: de todas las combinaciones posibles, elige
+// la que deja las dos líneas más parejas. `cupo` es cuántos circuitos de 1 polo caben en cada línea.
+// Devuelve los circuitos que van a L1; el resto va a L2.
+function balMejorReparto(circuitos, cupo = Infinity) {
+  const cs = circuitos.filter(c => c.v === 120), n = cs.length;
+  const total = cs.reduce((s, c) => s + c.w, 0);
+  if (!total) return new Set();
+  const paso = Math.max(1, total / 40000); // precisión de 1 W hasta 40 kW
+  const pesos = cs.map(c => Math.round(c.w / paso)), mitad = Math.floor(pesos.reduce((s, x) => s + x, 0) / 2);
+  // Con cupo hay que llevar la cuenta de circuitos (una capa por cantidad); sin cupo basta una capa
+  const conCupo = cupo < n, capas = conCupo ? cupo : 0, ancho = mitad + 1;
+  // llego[capa][suma] = circuito con el que se alcanzó esa suma por primera vez (0 = no se alcanza)
+  const llego = Array.from({ length: capas + 1 }, () => new Int16Array(ancho));
+  llego[0][0] = -1;
+  pesos.forEach((peso, k) => {
+    for (let q = capas; q >= (conCupo ? 1 : 0); q--) {
+      const de = llego[conCupo ? q - 1 : 0], a = llego[q];
+      for (let x = mitad; x >= peso; x--) if (!a[x] && de[x - peso]) a[x] = k + 1;
+    }
+  });
+  // La suma más cercana a la mitad que respeta el cupo de las dos líneas
+  const minCapa = conCupo ? n - cupo : 0;
+  for (let x = mitad; x >= 0; x--) for (let q = minCapa; q <= capas; q++) {
+    if (!llego[q][x]) continue;
+    const L1 = new Set();
+    for (let capa = q, suma = x, k; (k = llego[capa][suma]) > 0; suma -= pesos[k - 1], capa -= conCupo ? 1 : 0) L1.add(cs[k - 1]);
+    return L1;
+  }
+  return new Set();
+}
 // Une circuitos de 120 V para que quepan en los espacios de una caja existente.
 // Los de 240 V y los equipos de 1.500 W o más no se comparten.
 function balUnir(cs, espacios) {
@@ -161,19 +191,47 @@ function balUnir(cs, espacios) {
     }
     a = a.filter((_, k) => k !== mejor.i && k !== mejor.j).concat([mejor.g]);
   }
-  // 2) Si alguno se pasa, reparte de mayor a menor en el espacio menos cargado
-  if (a.some(g => dem(g) > tope)) {
-    const p = Array.from({ length: cupos }, () => []);
-    [...libres].sort((x, y) => y.dem - x.dem).forEach(c => p.reduce((m, g) => dem(g) < dem(m) ? g : m).push(c));
-    if (Math.max(...p.map(dem)) < Math.max(...a.map(dem))) a = p;
-  }
+  // 2) De mayor a menor, cada uno en el espacio menos cargado
+  const p = Array.from({ length: cupos }, () => []);
+  [...libres].sort((x, y) => y.dem - x.dem).forEach(c => p.reduce((m, g) => dem(g) < dem(m) ? g : m).push(c));
   const orden = c => cs.indexOf(c);
-  const unidos = a.map(g => g.sort((x, y) => orden(x) - orden(y))).sort((x, y) => orden(x[0]) - orden(y[0])).map(g => g.length === 1 ? g[0] : {
+  const armar = grupos => [...grupos.map(g => g.sort((x, y) => orden(x) - orden(y))).sort((x, y) => orden(x[0]) - orden(y[0])).map(g => g.length === 1 ? g[0] : {
     tipo: 'unido', clave: g.map(c => c.clave).join('+'), desc: g.map(c => c.desc).join(' + '), partes: g.length,
     puntos: g.reduce((s, c) => s + c.puntos, 0), w: g.reduce((s, c) => s + c.w, 0), dem: dem(g), v: 120,
     minimo: Math.max(...g.map(c => c.minimo)), conLuz: conLuz(g), notas: [...new Set(g.flatMap(c => c.notas))],
-  });
-  return [...unidos, ...fijos];
+  }), ...fijos];
+  const max = grupos => Math.max(...grupos.map(dem));
+  if (max(a) > tope && max(p) > tope) return armar(max(a) <= max(p) ? a : p);
+  // Entre las que no sobrecargan ningún breaker gana la de mejor balance. La opción 1 mezcla menos,
+  // así que se queda con ella si ya es óptima (menos del 5 %)
+  const cupo = espacios / 2 - cs.filter(c => c.v === 240).length;
+  const afinar = grupos => max(grupos) > tope ? Infinity : balAfinar(grupos, fijos, cupo, tope), d1 = afinar(a);
+  return armar(d1 < 5 || d1 <= afinar(p) ? a : p);
+}
+// Mientras el desbalance llegue al 5 %, pasa o intercambia circuitos entre los breakers compartidos
+// de una línea y otra, sin sobrecargar ninguno. Cambia `grupos` y devuelve el desbalance final.
+function balAfinar(grupos, fijos, cupo, tope) {
+  const suma = (l, k) => l.reduce((s, c) => s + c[k], 0), w240 = suma(fijos.filter(c => c.v === 240), 'w') / 2;
+  const desb = (a, b) => Math.max(a, b) ? Math.abs(a - b) / Math.max(a, b) * 100 : 0;
+  for (let vuelta = 0; ; vuelta++) {
+    const items = [...grupos.map(g => ({ v: 120, w: suma(g, 'w'), g })), ...fijos.filter(c => c.v === 120)];
+    const enL1 = balMejorReparto(items, cupo), L1 = items.filter(x => enL1.has(x)), L2 = items.filter(x => !enL1.has(x));
+    const a = suma(L1, 'w'), b = suma(L2, 'w'), actual = desb(a + w240, b + w240);
+    if (actual < 5 || vuelta === 20) return actual;
+    const [alta, baja] = a > b ? [L1, L2] : [L2, L1], dif = Math.abs(a - b);
+    let mejor = { queda: dif - 1 };
+    for (const { g: ga } of alta) for (const { g: gb } of baja) {
+      if (!ga || !gb) continue; // equipo con circuito propio
+      const da = suma(ga, 'dem'), db = suma(gb, 'dem');
+      for (const x of ga) for (const y of ga.length > 1 ? [null, ...gb] : gb) {
+        const queda = Math.abs(dif - 2 * (x.w - (y ? y.w : 0))), mueve = x.dem - (y ? y.dem : 0);
+        if (queda < mejor.queda && da - mueve <= tope && db + mueve <= tope) mejor = { queda, ga, gb, x, y };
+      }
+    }
+    if (!mejor.x) return actual;
+    mejor.ga.splice(mejor.ga.indexOf(mejor.x), 1, ...(mejor.y ? [mejor.y] : []));
+    if (mejor.y) mejor.gb.splice(mejor.gb.indexOf(mejor.y), 1, mejor.x); else mejor.gb.push(mejor.x);
+  }
 }
 const balCabe = cs => cs && cs.every(c => c.tipo !== 'unido' || c.dem / (20 * 120) <= BAL_REGLAS.usoMax + 1e-9);
 
@@ -185,7 +243,7 @@ function balCalc(b) {
   if (b.caja) {
     const unidos = balUnir(base, b.caja);
     let minimo = b.caja;
-    if (!balCabe(unidos)) while (++minimo < polosBase && !balCabe(balUnir(base, minimo)));
+    if (!balCabe(unidos)) while ((minimo += 2) < polosBase && !balCabe(balUnir(base, minimo)));
     caja = { espacios: b.caja, cabe: balCabe(unidos), imposible: !unidos, minimo, antes: base.length };
     if (unidos) cs = unidos;
   }
@@ -193,11 +251,12 @@ function balCalc(b) {
   let L1 = 0, L2 = 0, d1 = 0, d2 = 0;
   const n240 = cs.filter(c => c.v === 240).length;
   // En una caja existente, cada línea tiene la mitad de los espacios
-  let c1 = caja && !caja.imposible ? b.caja / 2 - n240 : Infinity, c2 = c1;
-  cs.forEach(c => { c.l1 = c.l2 = 0; if (c.v === 240) { c.l1 = c.l2 = c.w / 2; L1 += c.l1; L2 += c.l2; d1 += c.dem / 2; d2 += c.dem / 2; } });
-  // Greedy: de mayor a menor, cada carga de 120 V va a la línea con menos potencia acumulada
-  cs.filter(c => c.v === 120).sort((x, y) => y.w - x.w).forEach(c => {
-    if (c2 < 1 || (L1 <= L2 && c1 >= 1)) { c.l1 = c.w; L1 += c.w; d1 += c.dem; c1--; } else { c.l2 = c.w; L2 += c.w; d2 += c.dem; c2--; }
+  const cupo = caja && !caja.imposible ? b.caja / 2 - n240 : Infinity, enL1 = balMejorReparto(cs, cupo);
+  cs.forEach(c => {
+    c.l1 = c.v === 240 ? c.w / 2 : enL1.has(c) ? c.w : 0;
+    c.l2 = c.w - c.l1;
+    L1 += c.l1; L2 += c.l2;
+    d1 += c.dem * c.l1 / c.w; d2 += c.dem * c.l2 / c.w;
   });
   const max = Math.max(L1, L2), min = Math.min(L1, L2);
   const desbalance = max > 0 ? (max - min) / max * 100 : 0;
@@ -216,7 +275,7 @@ function balCalc(b) {
 // ─── ESTADO Y FORMATO ───────────────────────────────────────
 let bal = balVacio(), _balId = null, _balEditando = null, _balGuardado = JSON.stringify(bal), _balLista = [], _balGuardando = false;
 const balNum = (n, d = 0) => (n || 0).toLocaleString('es-EC', { minimumFractionDigits: d, maximumFractionDigits: d });
-const BAL_NIVEL = { ok: 'Óptimo', warn: 'Aceptable, conviene mejorar', err: 'Desbalance alto' };
+const BAL_NIVEL = { ok: 'Óptimo', warn: 'Aceptable', err: 'Desbalance alto' };
 function balSinGuardar() { return JSON.stringify(bal) !== _balGuardado; }
 function balBreakerTxt(c) { return c.breaker ? `${c.polos}P - ${c.breaker} A` : 'Revisar'; }
 
@@ -294,7 +353,7 @@ function balPintar() {
   document.getElementById('bal-resultado').innerHTML = `
     ${linea('L1', r.L1, r.i1)}${linea('L2', r.L2, r.i2)}
     <div class="bal-alerta ${hay ? 'bal-' + r.nivel : ''}" role="status">
-      <span>Desbalance</span><strong>${balNum(r.desbalance, 1)} %</strong><small>${hay ? BAL_NIVEL[r.nivel] : 'Agrega cargas para calcular'}</small>
+      <span>Desbalance</span><strong>${balNum(r.desbalance, 1)} %</strong><small>${!hay ? 'Agrega cargas para calcular' : BAL_NIVEL[r.nivel] + (r.nivel === 'ok' ? '' : r.caja ? '. Es el mejor reparto encontrado para esta caja' : '. Es el mejor reparto posible con estas cargas')}</small>
     </div>
     <dl class="bal-datos">
       <div><dt>Potencia total instalada</dt><dd>${balNum(r.total)} W</dd></div>
