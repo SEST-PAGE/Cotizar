@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8"/>
     <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no" />
+  <script>if (window.Capacitor?.isNativePlatform?.()) document.documentElement.classList.add('app');</script>
   <title>SEST · Cotizador Eléctrico</title>
   <link rel="icon" type="image/jpeg" href="logo.jpg"/>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -316,6 +317,11 @@
     /* Panel oculto */
     .panel-oculto { display: none; }
     .panel-visible { display: block; }
+    /* App de Android */
+    .app,.app *{scrollbar-width:none}
+    .app ::-webkit-scrollbar{display:none}
+    .app :is(button,a){-webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:none}
+    .app :is(button,a):active{opacity:.6}
   </style>
 </head>
 <body>

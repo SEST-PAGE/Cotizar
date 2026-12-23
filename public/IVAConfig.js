@@ -202,7 +202,13 @@ function refreshIcons(){
   _iconsScheduled=true;
   requestAnimationFrame(()=>{
     _iconsScheduled=false;
-    if(typeof lucide!=='undefined'&&lucide.createIcons)lucide.createIcons();
+    if(typeof lucide==='undefined'||!lucide.createIcons)return;
+    // Solo los íconos nuevos: createIcons() a secas vuelve a crear también los ya dibujados
+    const nuevos=document.querySelectorAll('i[data-lucide]');
+    if(!nuevos.length)return;
+    nuevos.forEach(i=>i.setAttribute('data-ico',i.getAttribute('data-lucide')));
+    lucide.createIcons({icons:lucide.icons,nameAttr:'data-ico'});
+    document.querySelectorAll('[data-ico]').forEach(s=>s.removeAttribute('data-ico'));
   });
 }
 var _iconsScheduled=false;
@@ -228,6 +234,32 @@ if (window.matchMedia('(pointer: coarse)').matches) {
   });
 }
 //==================================================================================================================================
+// Listas largas: en el celular se dibujan por partes al ir bajando, y no se rehacen si nada cambió.
+// antes: HTML hasta <tbody>; extra: lo demás que cambia el dibujo aparte de la lista
+const LOTE_FILAS=30;
+function pintarTabla(el,antes,lista,fila,extra=''){
+  const firma=antes+extra+JSON.stringify(lista);
+  if(el._firma===firma&&el.querySelector('tbody'))return;
+  // Misma lista con otros datos: conserva lo ya desplegado para no mover la pantalla
+  const ids=lista.map(x=>x.id).join();
+  let n=window.innerWidth>768?lista.length:el._ids===ids?Math.max(LOTE_FILAS,el._n||0):LOTE_FILAS;
+  el._firma=firma;el._ids=ids;el._n=n;el._obs?.disconnect();
+  el.innerHTML=antes+lista.slice(0,n).map(fila).join('')+'</tbody></table>';
+  refreshIcons();
+  if(n>=lista.length)return;
+  const tb=el.querySelector('tbody');
+  const obs=el._obs=new IntersectionObserver(es=>{
+    if(!es.some(e=>e.isIntersecting))return;
+    obs.disconnect();
+    tb.insertAdjacentHTML('beforeend',lista.slice(n,n+LOTE_FILAS).map(fila).join(''));
+    el._n=n+=LOTE_FILAS;
+    refreshIcons();
+    if(n<lista.length)obs.observe(tb.lastElementChild);
+  },{rootMargin:'1500px'});
+  obs.observe(tb.lastElementChild);
+}
+// Ejecuta algo después de que la pantalla ya mostró el cambio
+function trasPintar(f){requestAnimationFrame(()=>setTimeout(f));}
 function ir(sec){
   document.querySelectorAll('.sec').forEach(s=>s.classList.remove('on'));
   document.querySelectorAll('[data-nav]').forEach(n=>n.classList.toggle('on',n.dataset.nav===sec));
@@ -245,10 +277,8 @@ function ir(sec){
   document.getElementById('page-title').textContent=tit[sec]||sec;
   if(sec==='cotizaciones'&&window.innerWidth>768){sSet('bq','');cotEstado='';} // la lista se abre completa
   closeSidebar();
-  // El cambio de pesta\u00f1a (arriba) ya se ve al instante. El contenido
-  // pesado de cada secci\u00f3n (listas largas, tablas) se difiere un
-  // fotograma para que el clic se sienta inmediato en vez de "tieso".
-  requestAnimationFrame(()=>{
+  // Primero se ve el cambio de sección y después se actualiza su contenido
+  trasPintar(()=>{
     if(sec==='materiales')filtrarMats();
     if(sec==='calculadora')initCalculadora();
     if(sec==='clientes')renderClis(clis);
@@ -373,7 +403,7 @@ function renderChipsCots(){
 function renderRecientes(){
   const el=document.getElementById('tbl-recientes'),top=cots.slice(0,8);
   if(!top.length){el.innerHTML='<div class="empty"><div class="empty-ico" style="display:flex;justify-content:center;color:var(--t3)"><i data-lucide="file-text" style="width:36px;height:36px"></i></div><p>Sin cotizaciones a\u00fan</p><div class="ini-vacio solo-web"><span>Cuando guardes una, la ver\u00e1s aqu\u00ed con su estado y su total.</span><button type="button" class="btn btn-primary" onclick="abrirNuevaCot()"><i data-lucide="plus"></i> Crear la primera</button></div></div>';refreshIcons();return;}
-  el.innerHTML=tablaCotsHTML(top,false);refreshIcons();
+  pintarCots(el,top,false);
 }
 function filtrarCots(){
   const q=sGet('bq');
@@ -382,14 +412,14 @@ function filtrarCots(){
 function renderCots(lista){
   const el=document.getElementById('tbl-cots');renderChipsCots();
   if(!lista.length){el.innerHTML='<div class="empty"><div class="empty-ico" style="display:flex;justify-content:center;color:var(--t3)"><i data-lucide="file-text" style="width:36px;height:36px"></i></div><p>Sin cotizaciones</p></div>';refreshIcons();return;}
-  el.innerHTML=tablaCotsHTML(lista,true);refreshIcons();
+  pintarCots(el,lista,true);
 }
 // Total de la lista, visible solo en el celular
 function contadorHTML(n,uno,varios){return`<div class="mt-n">${n} ${n===1?uno:varios}</div>`;}
 // Tocar una de las últimas cotizaciones la abre
 function verReciente(e,id){if(!e.target.closest('select'))verCot(id);}
-function tablaCotsHTML(lista,acc){
-  return`${acc?contadorHTML(lista.length,'cotización','cotizaciones'):''}<table class="tc tc-cot"><thead><tr><th>N\u00famero</th><th>Cliente</th><th>T\u00edtulo</th><th>Estado</th><th>Total</th><th>Fecha</th>${acc?'<th></th>':''}</tr></thead><tbody>${lista.map(c=>`
+function pintarCots(el,lista,acc){
+  pintarTabla(el,`${acc?contadorHTML(lista.length,'cotización','cotizaciones'):''}<table class="tc tc-cot"><thead><tr><th>N\u00famero</th><th>Cliente</th><th>T\u00edtulo</th><th>Estado</th><th>Total</th><th>Fecha</th>${acc?'<th></th>':''}</tr></thead><tbody>`,lista,c=>`
   <tr${acc?'':` onclick="verReciente(event,${c.id})"`}>
     <td class="tc-cod"><span style="font-family:'DM Mono',monospace;font-size:12px;color:var(--acc)">${esc(c.numero)}</span></td>
     <td class="tc-tit"><div style="font-weight:500">${esc(c.cliente_nombre||'\u2014')}</div>${c.cliente_empresa?`<div style="font-size:11px;color:var(--t3)">${esc(c.cliente_empresa)}</div>`:''}</td>
@@ -405,11 +435,11 @@ function tablaCotsHTML(lista,acc){
       <button type="button" class="btn btn-ok btn-sm" onclick="prepEditarCot(${c.id})" title="Editar"><i data-lucide="pencil" style="width:14px;height:14px"></i></button>
       <button type="button" class="btn btn-danger btn-sm" onclick="eliminarCot(${c.id},'${esc(c.numero)}')" title="Eliminar cotización"><i data-lucide="trash-2" style="width:14px;height:14px"></i></button>
     </div></td>`:''}
-  </tr>`).join('')}</tbody></table>`;
+  </tr>`);
 }
 async function cambiarEstado(id,estado){
   const r=await api(`quotes?id=${id}`,{method:'PUT',body:JSON.stringify({estado})});
-  if(!isErr(r)){const i=cots.findIndex(c=>c.id===id);if(i>=0)cots[i].estado=estado;actualizarContadores();renderChipsCots();toast('Estado actualizado','ok');}else toast(r.msg,'err');
+  if(!isErr(r)){const i=cots.findIndex(c=>c.id===id);if(i>=0)cots[i].estado=estado;actualizarContadores();renderChipsCots();toast('Estado actualizado','ok');}else{toast(r.msg,'err');[...document.querySelectorAll('#tbl-cots,#tbl-recientes')].forEach(t=>t._firma=null);filtrarCots();renderRecientes();}
 }
 async function eliminarCot(id,numero){
   if(!confirm(`¿Eliminar la cotización ${numero}?\nEsta acción no se puede deshacer.`))return;
@@ -480,8 +510,8 @@ function renderMats(lista){
   const el=document.getElementById('tbl-mats');renderBarraCot();
   if(!lista.length){el.innerHTML='<div class="empty"><div class="empty-ico" style="display:flex;justify-content:center;color:var(--t3)"><i data-lucide="package" style="width:36px;height:36px"></i></div><p>Sin materiales que coincidan</p></div>';refreshIcons();return;}
   const adminCols=isAdmin?`<th>P. Costo</th><th>P. Venta</th><th>Margen</th><th>Stock</th>`:'';
-  el.innerHTML=`<div class="mt-n">${lista.length} ${lista.length===1?'material':'materiales'}</div><table class="mat-tbl"><thead><tr><th>C\u00f3digo</th><th>Nombre</th><th>Categor\u00eda</th><th>Unidad</th>${adminCols}<th></th></tr></thead>
-  <tbody>${lista.map(m=>{
+  pintarTabla(el,`<div class="mt-n">${lista.length} ${lista.length===1?'material':'materiales'}</div><table class="mat-tbl"><thead><tr><th>C\u00f3digo</th><th>Nombre</th><th>Categor\u00eda</th><th>Unidad</th>${adminCols}<th></th></tr></thead>
+  <tbody>`,lista,m=>{
     const margen=parseFloat(m.margen_ganancia||0).toFixed(1);
     const margenColor=parseFloat(margen)>=20?'var(--ok)':parseFloat(margen)>=10?'var(--acc)':'var(--err)';
     const adminTds=isAdmin?`
@@ -501,8 +531,7 @@ function renderMats(lista){
       ${isAdmin?`<button type="button" class="btn btn-ghost btn-sm" onclick="editarMat(${m.id})" title="Editar" aria-label="Editar"><i data-lucide="pencil" style="width:14px;height:14px"></i></button>`:''}
       ${isAdmin?`<button type="button" class="btn btn-danger btn-sm" onclick="eliminarMat(${m.id})" title="Eliminar" aria-label="Eliminar"><i data-lucide="trash-2" style="width:14px;height:14px"></i></button>`:''}
     </div></td>
-  </tr>`;}).join('')}</tbody></table>`;
-  refreshIcons();
+  </tr>`;},JSON.stringify(cotItems.map(i=>[i.material_id,i.cantidad])));
 }
 function abrirModalMat(mat=null){
   if(!isAdmin){toast('Solo administradores pueden crear o editar materiales','err');return;}
@@ -544,15 +573,14 @@ function enlaceHTML(tipo,valor){return valor?`<a class="tc-link" href="${tipo}:$
 function renderClis(lista){
   const el=document.getElementById('tbl-clis');
   if(!lista.length){el.innerHTML='<div class="empty"><div class="empty-ico" style="display:flex;justify-content:center;color:var(--t3)"><i data-lucide="users" style="width:36px;height:36px"></i></div><p>Sin clientes</p></div>';refreshIcons();return;}
-  el.innerHTML=`${contadorHTML(lista.length,'cliente','clientes')}<table class="tc tc-cli"><thead><tr><th>Nombre</th><th>Empresa</th><th>RUC/C\u00e9dula</th><th>Tel\u00e9fono</th><th>Email</th><th></th></tr></thead>
-  <tbody>${lista.map(c=>`<tr>
+  pintarTabla(el,`${contadorHTML(lista.length,'cliente','clientes')}<table class="tc tc-cli"><thead><tr><th>Nombre</th><th>Empresa</th><th>RUC/C\u00e9dula</th><th>Tel\u00e9fono</th><th>Email</th><th></th></tr></thead>
+  <tbody>`,lista,c=>`<tr>
     <td class="tc-tit" style="font-weight:500"><span class="tc-av">${inicial(c.nombre)}</span>${esc(c.nombre)}</td><td class="tc-sub" style="color:var(--t2)">${esc(c.empresa||'\u2014')}</td>
     <td class="tc-dato" data-l="RUC / Cédula" style="font-family:'DM Mono',monospace;font-size:12px;color:var(--t3)">${esc(c.ruc_cedula||'\u2014')}</td>
     <td class="tc-dato" data-l="Teléfono" style="color:var(--t3);font-size:13px">${enlaceHTML('tel',c.telefono)}</td>
     <td class="tc-dato" data-l="Correo" style="color:var(--t3);font-size:13px">${enlaceHTML('mailto',c.email)}</td>
     <td class="tc-acc"><div style="display:flex;gap:5px;align-items:center"><button type="button" class="btn btn-ghost btn-sm" onclick="editarCli(${c.id})" title="Editar"><i data-lucide="pencil" style="width:14px;height:14px"></i></button><button type="button" class="btn btn-danger btn-sm" onclick="eliminarCli(${c.id})" title="Eliminar"><i data-lucide="trash-2" style="width:14px;height:14px"></i></button></div></td>
-  </tr>`).join('')}</tbody></table>`;
-  refreshIcons();
+  </tr>`);
 }
 function abrirModalCli(cli=null){
   sSet('cli-id',cli?.id||'');sSet('cli-nombre',cli?.nombre||'');sSet('cli-empresa',cli?.empresa||'');
@@ -642,8 +670,8 @@ function renderNcMats(lista){
   const q=sGet('nc-bm');
   const addedIds=new Set(cotItems.map(i=>i.material_id));
   const adminCols=isAdmin?`<th>P. Costo</th><th>Margen</th>`:'';
-  el.innerHTML=`<div class="mt-n">${lista.length} ${lista.length===1?'material':'materiales'}</div><table class="mat-tbl"><thead><tr><th>C\u00f3digo</th><th>Nombre</th><th>Categor\u00eda</th><th>Unidad</th>${adminCols}<th>P. Venta</th><th></th></tr></thead>
-  <tbody>${lista.map(m=>{
+  pintarTabla(el,`<div class="mt-n">${lista.length} ${lista.length===1?'material':'materiales'}</div><table class="mat-tbl"><thead><tr><th>C\u00f3digo</th><th>Nombre</th><th>Categor\u00eda</th><th>Unidad</th>${adminCols}<th>P. Venta</th><th></th></tr></thead>
+  <tbody>`,lista,m=>{
     const added=addedIds.has(m.id);
     const margen=parseFloat(m.margen_ganancia||0).toFixed(1);
     const margenColor=parseFloat(margen)>=20?'var(--ok)':parseFloat(margen)>=10?'var(--acc)':'var(--err)';
@@ -661,8 +689,7 @@ function renderNcMats(lista){
       ?`<span class="paso-web mt-web"><button type="button" aria-label="Quitar uno" onclick="pasoCot(${m.id},-1)">−</button><b>${cotItems.find(i=>i.material_id===m.id).cantidad}</b><button type="button" aria-label="Agregar uno" onclick="pasoCot(${m.id},1)">+</button></span>`
       :`<button type="button" class="btn btn-ok btn-sm mt-web" onclick="addItem(${m.id});toast('Agregado \u2713','ok')"><i data-lucide="plus" style="width:14px;height:14px"></i> Agregar</button>`
     }</td>
-  </tr>`;}).join('')}</tbody></table>`;
-  refreshIcons();
+  </tr>`;},q+JSON.stringify(cotItems.map(i=>[i.material_id,i.cantidad])));
 }
 
 /* Items del catálogo */

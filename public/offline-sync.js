@@ -16,7 +16,8 @@
   const EDITABLES = ['quotes', 'clients', 'materials', 'notes', 'categories', 'electrical-projects'];
   const COTS = 'quotes?completo=1';
   const DESCARGA = [COTS, 'clients', 'clients?equipo=1', 'materials', 'notes', 'electrical-projects', 'users?todos=1'];
-  const ESPERA_LEER = 8000, ESPERA_GUARDAR = 15000;
+  const ESPERA_COPIA = 400, // con copia en el celular no se espera más que esto a la red
+    ESPERA_LEER = 8000, ESPERA_GUARDAR = 15000;
   const red = window.fetch.bind(window);
 
   // ── Base de datos del celular ───────────────────────────────
@@ -274,6 +275,7 @@
     return !!(listos || rechazo);
   }
 
+  const avisarCambios = () => window.dispatchEvent(new CustomEvent('sest-sincronizado', { detail: { idReal } }));
   // Los dos sentidos: primero sube lo del celular y luego baja lo de Neon
   let ultima = 0;
   async function sincronizar() {
@@ -282,7 +284,7 @@
     const subio = await enviar();
     const bajo = !(await pendientes()).length && await descargar();
     pintarEstado();
-    if (subio || bajo) window.dispatchEvent(new CustomEvent('sest-sincronizado', { detail: { idReal } }));
+    if (subio || bajo) avisarCambios();
   }
   window.addEventListener('online', () => { sinRedHasta = 0; for (const c in fresco) delete fresco[c]; sincronizar(); });
   window.addEventListener('offline', pintarEstado);
@@ -298,14 +300,22 @@
     if (metodo === 'GET') {
       const copia = await consultarCopia(consulta);
       if (copia !== undefined && (sinRed() || (await pendientes()).length)) return respuesta(copia);
-      try {
-        const r = await pedir(`${location.origin}/api/${await consultaReal(consulta)}`, opciones, copia === undefined ? 60000 : ESPERA_LEER);
-        if (r.ok && recurso !== 'quotes') r.clone().json().then(d => guardarCopia(consulta, d)).catch(() => {});
-        return r;
-      } catch (e) {
-        if (copia !== undefined) return respuesta(copia);
-        throw e;
-      }
+      let conCopia = false;
+      const deRed = pedir(`${location.origin}/api/${await consultaReal(consulta)}`, opciones, copia === undefined ? 60000 : ESPERA_LEER)
+        .then(r => {
+          if (r.ok && recurso !== 'quotes') {
+            // Si la pantalla ya se llenó con la copia y había algo más nuevo, se vuelve a pintar
+            r.clone().json().then(d => guardarCopia(consulta, d)).then(cambio => { if (cambio && conCopia) avisarCambios(); }).catch(() => {});
+          }
+          return r;
+        });
+      if (copia === undefined) return deRed;
+      // Abrir una cotización con una copia vieja podría pisar cambios hechos en la web: ahí sí se espera a la red
+      const vieja = recurso === 'quotes' && /[?&]id=/.test(consulta) && !(Date.now() - fresco[COTS] < 6 * 60000);
+      return Promise.race([
+        deRed.catch(() => respuesta(copia)),
+        new Promise(ok => setTimeout(() => { conCopia = true; ok(respuesta(copia)); }, vieja ? ESPERA_LEER : ESPERA_COPIA)),
+      ]);
     }
 
     if (!EDITABLES.includes(recurso)) return red(entrada, opciones); // usuarios y permisos: solo con internet

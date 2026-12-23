@@ -2143,3 +2143,17 @@ h3 + .bal-paso-fila{border-top:0;padding-top:0}
 @media(min-width:769px) and (max-width:860px){
   #tbl-usuarios :is(th,td):nth-child(3){display:none}
 }
+
+/* ══ App de Android (clase "app" en <html>) ══ */
+/* Sin barra de desplazamiento */
+.app,.app *{scrollbar-width:none}
+.app ::-webkit-scrollbar{display:none}
+/* Todo cambia al instante. La barra de abajo conserva su espera al cerrar el teclado */
+.app :not(.bnav,input),.app ::before,.app ::after{transition:none!important}
+.app .user-dropdown{animation:ddEspera .15s}
+.app :is(.item-row,.adic-row){animation:none}
+.app :is(button,a,select,label,summary,[onclick]){-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.app :is(button,a,summary):active{opacity:.6}
+/* El desenfoque del fondo es lento en el celular */
+.app :is(.modal-bg,.overlay,.sidebar,.topbar){backdrop-filter:none;-webkit-backdrop-filter:none}
+.app .modal-bg:not(.on){display:none}
