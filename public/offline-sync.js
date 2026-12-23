@@ -155,7 +155,8 @@
     const mats = (await leer('materials'))?.materiales || [];
     const items = (b.items || []).map((i, n) => {
       const m = mats.find(x => x.id === Number(i.material_id));
-      return { ...i, id: n + 1, codigo: m?.codigo ?? i.codigo ?? null, material_nombre: m?.nombre ?? i.material_nombre ?? null, material_unidad: m?.unidad ?? null };
+      return { ...i, id: n + 1, codigo: m?.codigo ?? i.codigo ?? null, material_nombre: m?.nombre ?? i.material_nombre ?? null, material_unidad: m?.unidad ?? null,
+        subtotal: round2(round2(i.cantidad) * round2(i.precio_unitario) * (1 - (parseFloat(i.descuento_pct) || 0) / 100)) };
     });
     const clientes = [...(await leer('clients') || []), ...(await leer('clients?equipo=1') || [])];
     const c = b.cliente_id ? clientes.find(x => x.id === Number(b.cliente_id)) : null;
