@@ -269,7 +269,7 @@ function balCalc(b) {
   return {
     cs, caja, L1, L2, total: L1 + L2, i1: amperios(L1, w240), i2: amperios(L2, w240), neutro: Math.abs(L1 - L2) / b.v120,
     desbalance, nivel: desbalance < 5 ? 'ok' : desbalance <= 10 ? 'warn' : 'err',
-    d, iDem1, iDem2, iDemanda, iTotal: d.demanda / b.v240, principalMin, principalAuto, principal, principalUso: principal ? iDemanda / principal * 100 : 0, principalAwg: balAcometida(principal || principalMin),
+    d, iDem1, iDem2, iDemanda, iInst: d.total / b.v240, iTotal: d.demanda / b.v240, iPrincipal: iDemanda / BAL_REGLAS.usoMax, principalMin, principalAuto, principal, principalUso: principal ? iDemanda / principal * 100 : 0, principalAwg: balAcometida(principal || principalMin),
     polos, polosBase, reserva: Math.ceil(polos / 5), // NEC-SB-IE 6.d: una reserva por cada cinco salidas
   };
 }
@@ -344,6 +344,7 @@ function balSelectBreaker(clave, lista, auto, polos, etiqueta) {
 function balPintarEstado() {
   sTxt('bal-estado', balSinGuardar() ? 'Cambios sin guardar' : _balId ? 'Guardado' : 'Proyecto nuevo');
 }
+const balTituloFD = r => 'Corriente total con FD' + (r.total ? ` (${balNum(r.d.factor, 1).replace(',0', '')} %)` : '');
 function balPintar() {
   const r = balCalc(bal), mIlum = balMaxPuntos(bal, 'ilum'), mTomas = balMaxPuntos(bal, 'tomas');
   const circ = (puntos, max, a) => { const n = Math.ceil(puntos / max); return n ? `${n} ${n === 1 ? 'circuito' : 'circuitos'} de ${a} A` : `Máximo ${max} por circuito`; };
@@ -363,10 +364,12 @@ function balPintar() {
     </div>
     <dl class="bal-datos">
       <div><dt>Potencia total instalada</dt><dd>${balNum(r.total)} W</dd></div>
+      <div><dt>Corriente total instalada (sin FD)</dt><dd>${balNum(r.iInst, 1)} A</dd></div>
       <div><dt>Factor de demanda total</dt><dd>${balNum(r.d.factor, 1)} %</dd></div>
       <div class="bal-fuerte"><dt>Potencia demandada</dt><dd>${balNum(r.d.demanda)} W</dd></div>
-      <div class="bal-fuerte"><dt>Corriente de consumo</dt><dd>${balNum(r.iTotal, 1)} A</dd></div>
+      <div class="bal-fuerte"><dt>${balTituloFD(r)}</dt><dd>${balNum(r.iTotal, 1)} A</dd></div>
       <div><dt>Consumo por línea</dt><dd>L1 ${balNum(r.iDem1, 1)} A · L2 ${balNum(r.iDem2, 1)} A</dd></div>
+      <div><dt>Mínimo para el breaker principal</dt><dd>${balNum(r.iPrincipal, 1)}&nbsp;A</dd></div>
       <div><dt>Corriente en el neutro</dt><dd>${balNum(r.neutro, 1)} A</dd></div>
       <div><dt>Espacios en el tablero</dt><dd>${r.caja ? `${r.polos} de ${r.caja.espacios}` : `${r.polos} + ${r.reserva} de reserva`}</dd></div>
     </dl>
@@ -593,12 +596,12 @@ function balInforme() {
     pie: ['', 'TOTAL INSTALADO', '', '', balNum(r.total), '', '', '', '', '', balNum(r.L1), balNum(r.L2), ''],
     resumen: [
       ['Potencia L1', `${balNum(r.L1)} W (${balNum(r.i1, 1)} A)`], ['Potencia L2', `${balNum(r.L2)} W (${balNum(r.i2, 1)} A)`],
-      ['Desbalance', `${balNum(r.desbalance, 1)} % - ${BAL_NIVEL[r.nivel]}`], ['Corriente en el neutro', `${balNum(r.neutro, 1)} A`],
-      ['Potencia total instalada', `${balNum(r.total)} W`], ['Potencia demandada', `${balNum(r.d.demanda)} W (factor total ${balNum(r.d.factor, 1)} %)`],
-      ['Corriente de consumo con demanda', `${balNum(r.iTotal, 1)} A (L1 ${balNum(r.iDem1, 1)} A, L2 ${balNum(r.iDem2, 1)} A)`],
-      ['Factores de demanda', `Luces ${balNum(r.d.fd.ilum)} %, tomas ${balNum(r.d.fd.tomas)} %, especiales ${balNum(r.d.fd.esp)} %`],
-      ['Breaker principal', r.principal ? `2P - ${r.principal} A, ${balModelo(2, r.principal)} (uso ${balNum(r.principalUso)} %)` : `${r.principalMin} A o más (los enchufables Schneider llegan a 100 A)`], ['Acometida', r.principalAwg ? `Cobre THHN ${r.principalAwg} AWG` : 'Diseño especial'],
+      ['Desbalance y neutro', `${balNum(r.desbalance, 1)} % - ${BAL_NIVEL[r.nivel]}, neutro ${balNum(r.neutro, 1)} A`],
       ['Espacios en el tablero', r.caja ? `${r.polos} de ${r.caja.espacios}${r.caja.cabe ? '' : ` - Insuficiente, mínimo ${r.caja.minimo}`}` : `${r.polos} ocupados + ${r.reserva} de reserva`],
+      ['Potencia total instalada', `${balNum(r.total)} W`], ['Corriente total instalada (sin FD)', `${balNum(r.iInst, 1)} A`],
+      ['Factores de demanda (FD)', `Luces ${balNum(r.d.fd.ilum)} %, tomas ${balNum(r.d.fd.tomas)} %, especiales ${balNum(r.d.fd.esp)} %`], ['Potencia demandada', `${balNum(r.d.demanda)} W`],
+      [balTituloFD(r), `${balNum(r.iTotal, 1)} A (L1 ${balNum(r.iDem1, 1)} A, L2 ${balNum(r.iDem2, 1)} A)`], ['Corriente mínima para el breaker principal', `${balNum(r.iPrincipal, 1)} A`],
+      ['Breaker principal', r.principal ? `2P - ${r.principal} A, ${balModelo(2, r.principal)} (uso ${balNum(r.principalUso)} %)` : `${r.principalMin} A o más (los enchufables Schneider llegan a 100 A)`], ['Acometida', r.principalAwg ? `Cobre THHN ${r.principalAwg} AWG` : 'Diseño especial'],
     ],
     autor: [usuario?.nombre, usuario?.apellido].filter(Boolean).join(' '),
   };
@@ -622,7 +625,7 @@ async function balPDF() {
   const f = balInforme();
   _mostrarLoadingPdf('Preparando el cuadro de cargas…');
   try {
-    const p = await pdfDocumento({ titulo: 'Cuadro de cargas y balance de fases', numero: `${f.fecha}  |  NEC-SB-IE`, meta: f.datos, horizontal: true });
+    const p = await pdfDocumento({ titulo: 'Cuadro de cargas y balance de fases', numero: [f.fecha, 'NEC-SB-IE', f.autor].filter(Boolean).join('  |  '), meta: f.datos, horizontal: true });
     const der = { halign: 'right' }, cen = { halign: 'center' };
     p.tabla({
       head: [f.cabeza], body: f.filas, foot: [f.pie], startY: p.y - 1,
@@ -631,7 +634,7 @@ async function balPDF() {
       didParseCell: d => { if (d.section === 'foot' && [4, 10, 11].includes(d.column.index)) d.cell.styles.halign = 'right'; },
     });
     p.y += 9;
-    p.panel('Resumen de la instalación', [...f.resumen, ...(f.autor ? [['Elaborado por', f.autor]] : [])], 4);
+    p.panel('Resumen de la instalación', f.resumen, 4);
     p.cerrar();
     const doc = p.doc;
     await guardarPDF(doc, `Cuadro_de_cargas_${(bal.nombre.trim() || 'proyecto').replace(/[^\p{L}\p{N}]+/gu, '_')}.pdf`);
