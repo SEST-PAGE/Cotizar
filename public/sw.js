@@ -1,12 +1,12 @@
 // ══════════════════════════════════════════════════════════════
-//  SEST · Service Worker  v1.4
+//  SEST · Service Worker  v1.5
 //  Estrategia:
 //    • Assets estáticos  → Cache First  (rápido, offline OK)
 //    • Llamadas /api/*   → SOLO red (nunca se cachean: contienen datos privados de cada usuario)
 //    • Resto             → Network First con fallback a cache
 // ══════════════════════════════════════════════════════════════
 
-const CACHE_NAME   = 'sest-v1.4';
+const CACHE_NAME   = 'sest-v1.5';
 // Sin .html: Cloudflare redirige /dashboard.html y una respuesta redirigida no sirve para abrir una página
 const OFFLINE_PAGE = '/dashboard';
 
@@ -25,6 +25,7 @@ const PRECACHE_ASSETS = [
   '/Tuberias.js',
   '/logo.jpg',
   '/logo_doc.jpg',
+  '/logo_Pantalla.jpg',
   '/vendor/lucide-0.460.0.min.js',
   '/vendor/html2pdf-0.10.1.bundle.min.js',
   '/vendor/jspdf-2.5.1.umd.min.js',
