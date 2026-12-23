@@ -2158,3 +2158,17 @@ h3 + .bal-paso-fila{border-top:0;padding-top:0}
 /* El desenfoque del fondo es lento en el celular */
 .app :is(.modal-bg,.overlay,.sidebar,.topbar){backdrop-filter:none;-webkit-backdrop-filter:none}
 .app .modal-bg:not(.on){display:none}
+
+/* ══ Configuración: descargar la app e instalar en la computadora (solo web de escritorio) ══ */
+.cfg-app{margin-top:6px;padding-top:20px;border-top:1px solid var(--bd2)}
+.cfg-app h3{margin:0 0 14px;font-size:15px;font-weight:700;color:var(--t1)}
+.cfg-qr{display:flex;align-items:center;gap:18px}
+.cfg-qr img{flex-shrink:0;border-radius:12px}
+.cfg-qr strong{font-size:14px;color:var(--t1)}
+.cfg-qr p{margin:5px 0 12px;font-size:12.5px;line-height:1.5;color:var(--t2)}
+.cfg-qr a{text-decoration:none}
+.cfg-pc{display:flex;align-items:center;gap:12px;width:100%;margin-top:16px;padding:11px 12px;border:1px solid var(--bd2);border-radius:13px;background:var(--s2);color:var(--t1);font:600 14px 'Inter',sans-serif;text-align:left;cursor:pointer}
+.cfg-pc:hover{border-color:var(--acc)}
+.cfg-pc[hidden]{display:none}
+.app .cfg-app{display:none}
+@media(max-width:768px){.cfg-app{display:none}}

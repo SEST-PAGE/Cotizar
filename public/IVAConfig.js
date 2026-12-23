@@ -2652,6 +2652,22 @@ async function toggleModulo(mod, enabled) {
   }
 }
 
+// ── Instalar la web en la computadora ───────────────────────
+// El navegador avisa cuando se puede; el mismo ícono sale también en su barra de direcciones
+let _instalador=null;
+function _pintarInstalador(){const b=document.getElementById('btn-instalar-pc');if(b)b.hidden=!_instalador;}
+window.addEventListener('beforeinstallprompt',e=>{
+  e.preventDefault(); // en el celular evita el aviso automático: ahí se usa la app
+  _instalador=e;_pintarInstalador();
+});
+window.addEventListener('appinstalled',()=>{_instalador=null;_pintarInstalador();});
+async function instalarEnPC(){
+  const e=_instalador;if(!e)return;
+  _instalador=null; // solo se puede usar una vez; si se cancela, el navegador vuelve a avisar
+  _pintarInstalador();
+  await e.prompt();
+}
+
 // Abrir modal y sincronizar checkboxes con estado actual
 function abrirConfigModulos() {
   cerrarMenuUsuario();

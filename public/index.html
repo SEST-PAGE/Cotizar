@@ -6,6 +6,7 @@
   <script>if (window.Capacitor?.isNativePlatform?.()) document.documentElement.classList.add('app');</script>
   <title>SEST · Cotizador Eléctrico</title>
   <link rel="icon" type="image/jpeg" href="logo.jpg"/>
+  <link rel="manifest" href="/manifest.webmanifest"/>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700;900&family=Barlow:wght@300;400;500&display=swap" rel="stylesheet">
   <style>
@@ -505,6 +506,9 @@
       document.getElementById('form-subtitle').textContent = subtitulo;
       ocultarAlerta();
     }
+
+    // En el celular evita el aviso automático de instalar: ahí se usa la app
+    window.addEventListener('beforeinstallprompt', e => e.preventDefault());
 
     // Botón atrás en la app de Android: true si volvió al ingreso, false para salir
     window.sestAtras = () => {

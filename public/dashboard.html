@@ -11,10 +11,11 @@
   <script>if (window.Capacitor?.isNativePlatform?.()) document.documentElement.classList.add('app');</script>
   <title>SEST · Cotizador</title>
   <link rel="icon" type="image/jpeg" href="logo.jpg" />
+  <link rel="manifest" href="/manifest.webmanifest" />
   <link
     href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600;9..40,700&family=DM+Mono:wght@400;500&display=swap"
     rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=1.2.6" />
+  <link rel="stylesheet" href="style.css?v=1.2.7" />
   <script src="/vendor/lucide-0.460.0.min.js"></script>
   <script src="/vendor/html2pdf-0.10.1.bundle.min.js"></script>
   <script src="/vendor/jspdf-2.5.1.umd.min.js"></script>
@@ -1710,6 +1711,23 @@
             <span class="mod-slider"></span>
           </label>
         </div>
+
+        <!-- Instalar: solo en la versión web de escritorio -->
+        <section class="cfg-app" aria-labelledby="cfg-app-t">
+          <h3 id="cfg-app-t">Descargar la app</h3>
+          <div class="cfg-qr">
+            <img src="/qr-app.svg" width="132" height="132" alt="Código QR para descargar la app de Android" />
+            <div>
+              <strong>App para Android</strong>
+              <p>Apunta la cámara del celular al código y abre el enlace. Si el celular lo pide, permite instalar desde el navegador.</p>
+              <a class="btn btn-ghost btn-sm" href="/app"><i data-lucide="download"></i> Descargar archivo</a>
+            </div>
+          </div>
+          <button type="button" class="cfg-pc" id="btn-instalar-pc" onclick="instalarEnPC()" hidden>
+            <span class="dd-ico"><i data-lucide="monitor-down"></i></span>
+            <span class="dd-txt">Instalar en esta computadora<small>Se abre desde el escritorio, como un programa</small></span>
+          </button>
+        </section>
       </div>
       <div class="modal-ft">
         <button type="button" class="btn btn-acc" onclick="closeModal('m-config-modulos')">
@@ -1976,7 +1994,7 @@
   <script src="Cables.js?v=1.1.0"></script>
   <script src="Protecciones.js?v=1.0.0"></script>
   <script src="Tuberias.js?v=1.0.0"></script>
-  <script src="IVAConfig.js?v=1.1.33"></script>
+  <script src="IVAConfig.js?v=1.1.34"></script>
   <!-- MODAL: Cálculos guardados de cables, protecciones y tuberías -->
   <div class="modal-bg" id="m-calc">
     <div class="modal">

@@ -1,12 +1,12 @@
 // ══════════════════════════════════════════════════════════════
-//  SEST · Service Worker  v1.11
+//  SEST · Service Worker  v1.12
 //  Estrategia:
 //    • Assets estáticos  → Cache First  (rápido, offline OK)
 //    • Llamadas /api/*   → SOLO red (nunca se cachean: contienen datos privados de cada usuario)
 //    • Resto             → Network First con fallback a cache
 // ══════════════════════════════════════════════════════════════
 
-const CACHE_NAME   = 'sest-v1.11';
+const CACHE_NAME   = 'sest-v1.12';
 // Sin .html: Cloudflare redirige /dashboard.html y una respuesta redirigida no sirve para abrir una página
 const OFFLINE_PAGE = '/dashboard';
 
@@ -72,6 +72,9 @@ self.addEventListener('fetch', event => {
   // Ignorar extensiones de Chrome y peticiones no-http
   if (!url.protocol.startsWith('http')) return;
   if (url.pathname.startsWith('/chrome-extension')) return;
+
+  // Descarga de la app: redirige a GitHub
+  if (url.pathname === '/app') return;
 
   // Otros sitios (fuentes de Google): los maneja el navegador
   if (url.origin !== self.location.origin) return;
