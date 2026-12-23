@@ -2677,3 +2677,49 @@ function abrirConfigModulos() {
   });
   openModal('m-config-modulos');
 }
+
+// ── Eliminar la cuenta ──────────────────────────────────────
+let _codigoEliminar='';
+async function abrirEliminarCuenta(){
+  closeModal('m-config-modulos');
+  _codigoEliminar='ELIMINAR-'+String(crypto.getRandomValues(new Uint32Array(1))[0]%10000).padStart(4,'0');
+  sTxt('eli-email',usuario.email);sTxt('eli-muestra',_codigoEliminar);sTxt('eli-err','');
+  sSet('eli-codigo','');sSet('eli-pass','');
+  document.getElementById('eli-err').classList.remove('show');
+  document.getElementById('eli-suc-caja').hidden=true;
+  document.getElementById('eli-sucesor').innerHTML='';
+  _revisarEliminar();
+  openModal('m-eliminar');
+  // El único administrador principal debe dejar a otro en su lugar
+  if(usuario.rol!=='admin')return;
+  const us=await api('users?todos=1');
+  if(isErr(us))return; // el servidor igual lo pide
+  const otros=us.filter(u=>u.id!==usuario.id&&u.activo);
+  if(!otros.length||otros.some(u=>u.rol==='admin'))return;
+  document.getElementById('eli-sucesor').innerHTML='<option value="">Elige un usuario</option>'+
+    otros.map(u=>`<option value="${u.id}">${esc(`${u.nombre} ${u.apellido||''}`.trim())} (${esc(u.email)})</option>`).join('');
+  document.getElementById('eli-suc-caja').hidden=false;
+  _revisarEliminar();
+}
+function _eliminarListo(){
+  return sGet('eli-codigo').trim().toUpperCase()===_codigoEliminar&&!!sGet('eli-pass')
+    &&(document.getElementById('eli-suc-caja').hidden||!!sGet('eli-sucesor'));
+}
+function _revisarEliminar(){document.getElementById('btn-eliminar').disabled=!_eliminarListo();}
+async function eliminarCuenta(){
+  if(!_eliminarListo())return;
+  const err=document.getElementById('eli-err');
+  err.classList.remove('show');
+  setBL('btn-eliminar',true);
+  const r=await api('auth/delete-account',{method:'POST',body:JSON.stringify({password:sGet('eli-pass'),sucesor_id:sGet('eli-sucesor')||null})});
+  if(!r)return; // la sesión ya no era válida
+  if(isErr(r)){
+    err.textContent=r.msg;err.classList.add('show');
+    _revisarEliminar();
+    return;
+  }
+  try{await window.sestBorrarCopia?.();}catch(e){console.error('[eliminar cuenta]',e);}
+  closeModal('m-eliminar');
+  toast('Tu cuenta fue eliminada');
+  setTimeout(salir,1800);
+}

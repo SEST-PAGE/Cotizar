@@ -1137,18 +1137,18 @@ mark{background:rgba(245,200,0,.2);color:var(--t1);border-radius:2px;padding:0 1
   .btn-guardar{font-weight:700}
 
   /* ── Ventanas: suben desde abajo, con título y botones siempre visibles ── */
-  :is(#m-mat,#m-cli,#m-cat,#m-ver,#m-perfil,#m-config-modulos,#m-bal,#m-calc){align-items:flex-end;padding:0;overflow:hidden}
-  :is(#m-mat,#m-cli,#m-cat,#m-ver,#m-perfil,#m-config-modulos,#m-bal,#m-calc) .modal{
+  :is(#m-mat,#m-cli,#m-cat,#m-ver,#m-perfil,#m-config-modulos,#m-eliminar,#m-bal,#m-calc){align-items:flex-end;padding:0;overflow:hidden}
+  :is(#m-mat,#m-cli,#m-cat,#m-ver,#m-perfil,#m-config-modulos,#m-eliminar,#m-bal,#m-calc) .modal{
     display:flex;flex-direction:column;max-width:none!important;max-height:92vh!important;max-height:92dvh!important;
     margin:0;overflow:hidden!important;border-width:1px 0 0;border-radius:22px 22px 0 0;transform:translateY(40px);
   }
-  :is(#m-mat,#m-cli,#m-cat,#m-ver,#m-perfil,#m-config-modulos,#m-bal,#m-calc).on .modal{transform:none}
-  :is(#m-mat,#m-cli,#m-cat,#m-ver,#m-perfil,#m-config-modulos,#m-bal,#m-calc) .modal-hd{padding:14px 8px 10px 18px;flex-shrink:0}
-  :is(#m-mat,#m-cli,#m-cat,#m-ver,#m-perfil,#m-config-modulos,#m-bal,#m-calc) .modal-title{font-size:18px}
-  :is(#m-mat,#m-cli,#m-cat,#m-ver,#m-perfil,#m-config-modulos,#m-bal,#m-calc) .modal-x{width:44px;height:44px}
-  :is(#m-mat,#m-cli,#m-cat,#m-ver,#m-perfil,#m-config-modulos,#m-bal,#m-calc) .modal-body{flex:1;min-height:0;overflow-y:auto;padding:6px 18px 20px!important}
-  :is(#m-mat,#m-cli,#m-cat,#m-ver,#m-perfil,#m-config-modulos,#m-bal,#m-calc) .modal-ft{flex-shrink:0;display:flex;flex-wrap:nowrap;gap:10px;padding:12px 18px 16px;border-top:1px solid var(--bd)}
-  :is(#m-mat,#m-cli,#m-cat,#m-ver,#m-perfil,#m-config-modulos,#m-bal,#m-calc) .modal-ft .btn{flex:1;height:48px;justify-content:center;font-size:15px;border-radius:14px}
+  :is(#m-mat,#m-cli,#m-cat,#m-ver,#m-perfil,#m-config-modulos,#m-eliminar,#m-bal,#m-calc).on .modal{transform:none}
+  :is(#m-mat,#m-cli,#m-cat,#m-ver,#m-perfil,#m-config-modulos,#m-eliminar,#m-bal,#m-calc) .modal-hd{padding:14px 8px 10px 18px;flex-shrink:0}
+  :is(#m-mat,#m-cli,#m-cat,#m-ver,#m-perfil,#m-config-modulos,#m-eliminar,#m-bal,#m-calc) .modal-title{font-size:18px}
+  :is(#m-mat,#m-cli,#m-cat,#m-ver,#m-perfil,#m-config-modulos,#m-eliminar,#m-bal,#m-calc) .modal-x{width:44px;height:44px}
+  :is(#m-mat,#m-cli,#m-cat,#m-ver,#m-perfil,#m-config-modulos,#m-eliminar,#m-bal,#m-calc) .modal-body{flex:1;min-height:0;overflow-y:auto;padding:6px 18px 20px!important}
+  :is(#m-mat,#m-cli,#m-cat,#m-ver,#m-perfil,#m-config-modulos,#m-eliminar,#m-bal,#m-calc) .modal-ft{flex-shrink:0;display:flex;flex-wrap:nowrap;gap:10px;padding:12px 18px 16px;border-top:1px solid var(--bd)}
+  :is(#m-mat,#m-cli,#m-cat,#m-ver,#m-perfil,#m-config-modulos,#m-eliminar,#m-bal,#m-calc) .modal-ft .btn{flex:1;height:48px;justify-content:center;font-size:15px;border-radius:14px}
 
   /* Perfil y configuración */
   #m-perfil .modal-perfil-av{width:72px;height:72px;font-size:28px;margin:4px auto 20px;box-shadow:none}
@@ -2172,3 +2172,18 @@ h3 + .bal-paso-fila{border-top:0;padding-top:0}
 .cfg-pc[hidden]{display:none}
 .app .cfg-app{display:none}
 @media(max-width:768px){.cfg-app{display:none}}
+/* ── Eliminar cuenta ── */
+.cfg-riesgo{margin-top:22px;padding:16px;border:1px solid rgba(239,68,68,.35);border-radius:13px}
+.cfg-riesgo h3{margin:0 0 10px;font-size:15px;font-weight:700;color:#f87171}
+.cfg-riesgo>div{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.cfg-riesgo p{margin:0;font-size:12.5px;line-height:1.5;color:var(--t2)}
+.cfg-riesgo strong{display:block;font-size:14px;color:var(--t1)}
+.cfg-riesgo .btn{flex-shrink:0;color:#f87171}
+.eli-body{display:flex;flex-direction:column;gap:16px;padding-top:18px}
+.eli-body p{margin:0;font-size:14px;line-height:1.55;color:var(--t2)}
+.eli-body p b{color:var(--t1);overflow-wrap:anywhere}
+.eli-body [hidden]{display:none}
+#eli-muestra{font-family:'JetBrains Mono',monospace;color:var(--t1);white-space:nowrap}
+.btn-eliminar{background:#dc2626;border-color:#dc2626;color:#fff}
+.btn-eliminar:hover:not(:disabled){background:#b91c1c}
+@media(max-width:480px){.cfg-riesgo>div{flex-direction:column;align-items:stretch}.cfg-riesgo .btn{height:44px;justify-content:center}}

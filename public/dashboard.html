@@ -15,7 +15,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600;9..40,700&family=DM+Mono:wght@400;500&display=swap"
     rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=1.2.7" />
+  <link rel="stylesheet" href="style.css?v=1.2.8" />
   <script src="/vendor/lucide-0.460.0.min.js"></script>
   <script src="/vendor/html2pdf-0.10.1.bundle.min.js"></script>
   <script src="/vendor/jspdf-2.5.1.umd.min.js"></script>
@@ -1728,6 +1728,14 @@
             <span class="dd-txt">Instalar en esta computadora<small>Se abre desde el escritorio, como un programa</small></span>
           </button>
         </section>
+
+        <section class="cfg-riesgo" aria-labelledby="cfg-riesgo-t">
+          <h3 id="cfg-riesgo-t">Zona de riesgo</h3>
+          <div>
+            <p><strong>Eliminar cuenta</strong>Borra tu cuenta y todos tus datos. No se puede deshacer.</p>
+            <button type="button" class="btn btn-danger" onclick="abrirEliminarCuenta()">Eliminar cuenta</button>
+          </div>
+        </section>
       </div>
       <div class="modal-ft">
         <button type="button" class="btn btn-acc" onclick="closeModal('m-config-modulos')">
@@ -1984,17 +1992,48 @@
       </div>
     </div>
   </div>
+  <!-- MODAL ELIMINAR CUENTA -->
+  <div class="modal-bg" id="m-eliminar">
+    <form class="modal" style="max-width:440px" onsubmit="event.preventDefault();eliminarCuenta()" role="dialog" aria-modal="true" aria-labelledby="eli-t">
+      <div class="modal-hd">
+        <div class="modal-title" id="eli-t">Eliminar cuenta</div>
+        <button type="button" class="modal-x" onclick="closeModal('m-eliminar')" aria-label="Cerrar">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <div class="modal-body eli-body">
+        <p>Se borrará para siempre la cuenta <b id="eli-email"></b> con sus cotizaciones, clientes, notas y cálculos. No se puede deshacer.</p>
+        <div class="fld" id="eli-suc-caja" hidden>
+          <label for="eli-sucesor">Quién queda como administrador</label>
+          <select id="eli-sucesor" onchange="_revisarEliminar()"></select>
+        </div>
+        <div class="fld">
+          <label for="eli-codigo">Para confirmar, escribe el código <b id="eli-muestra"></b></label>
+          <input id="eli-codigo" autocomplete="off" autocapitalize="characters" spellcheck="false" oninput="_revisarEliminar()" />
+        </div>
+        <div class="fld">
+          <label for="eli-pass">Tu contraseña</label>
+          <input id="eli-pass" type="password" maxlength="200" autocomplete="current-password" oninput="_revisarEliminar()" />
+        </div>
+        <div id="eli-err" class="alert err" role="alert"></div>
+      </div>
+      <div class="modal-ft">
+        <button type="button" class="btn btn-ghost" onclick="closeModal('m-eliminar')">Cancelar</button>
+        <button type="submit" class="btn btn-eliminar" id="btn-eliminar" disabled><span class="btn-lbl">Eliminar mi cuenta</span></button>
+      </div>
+    </form>
+  </div>
   <div id="bal-impresion"></div>
   <div id="pdf-template"></div>
   <div id="toast"></div>
-  <script src="offline-sync.js?v=1.1.2"></script>
+  <script src="offline-sync.js?v=1.1.3"></script>
   <script src="PdfComun.js?v=1.0.0"></script>
   <script src="BalanceCargas.js?v=1.6.2"></script>
   <script src="CalcComun.js?v=1.1.0"></script>
   <script src="Cables.js?v=1.1.0"></script>
   <script src="Protecciones.js?v=1.0.0"></script>
   <script src="Tuberias.js?v=1.0.0"></script>
-  <script src="IVAConfig.js?v=1.1.34"></script>
+  <script src="IVAConfig.js?v=1.1.35"></script>
   <!-- MODAL: Cálculos guardados de cables, protecciones y tuberías -->
   <div class="modal-bg" id="m-calc">
     <div class="modal">

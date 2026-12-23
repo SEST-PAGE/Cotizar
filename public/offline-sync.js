@@ -354,6 +354,17 @@
     return true;
   };
 
+  // Cuenta eliminada: se borra su copia y también lo que faltaba por enviar
+  window.sestBorrarCopia = async function () {
+    const { id } = usuarioActual(), pre = `${id}|`;
+    await enTurno(async () => {
+      await en('datos', 'readwrite', s => s.delete(IDBKeyRange.bound(pre, pre + '\uffff')));
+      for (const p of await en('cola', 'readonly', s => s.getAll())) {
+        if (p.usuario === id) await en('cola', 'readwrite', s => s.delete(p.id));
+      }
+    });
+  };
+
   // ── Versión nueva con la app abierta ────────────────────────
   // Al abrir la app siempre se carga lo último; esto cubre cuando quedó en segundo plano.
   const versiones = html => [...html.matchAll(/(?:src|href)="([^"]+\?v=[^"]+)"/g)].map(m => m[1]).join();
