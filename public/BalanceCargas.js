@@ -10,8 +10,8 @@ const BAL_REGLAS = {
   tomas: { w: 200, max: 10, breaker: 20 },
   area:  { w: 1500, breaker: 20 },
   wPorHP: 746,
-  factorDiseno: 1.25,
-  wEspecial: 1500, // sobre esta potencia es "carga especial": cable mínimo 10 AWG
+  usoMax: 0.8,     // el breaker trabaja hasta el 80 % (equivale al factor de diseño del 125 %)
+  wEspecial: 1500, // sobre esta potencia es "carga especial": circuito propio y cable mínimo 10 AWG
   cocina: { breaker: 40 },
 };
 const BAL_AREAS = {
@@ -20,9 +20,19 @@ const BAL_AREAS = {
   bano:     { nombre: 'Baño',                icono: 'bath',  gfci: true },
   exterior: { nombre: 'Exterior',            icono: 'trees', gfci: true },
 };
-const BAL_BREAKERS = [15, 20, 25, 30, 32, 40, 50, 60];
-// Breaker principal (2 polos) y su alimentador de cobre THHN. Mínimo 6 AWG (NEC-SB-IE 5.5)
-const BAL_PRINCIPAL = [[40,'6'],[50,'6'],[60,'6'],[70,'4'],[80,'4'],[100,'3'],[125,'1'],[150,'1/0'],[175,'2/0'],[200,'3/0'],[225,'4/0']];
+// Breakers que se consiguen en Ecuador, según el tipo de tablero
+const BAL_SERIES = {
+  enchufable: { nombre: 'Enchufable (15, 20, 30 A…)', circuitos: [15, 20, 25, 30, 40, 50, 60], principal: [40, 50, 60, 70, 80, 100, 125, 150, 175, 200, 225] },
+  din:        { nombre: 'Riel DIN (16, 20, 32 A…)',   circuitos: [16, 20, 25, 32, 40, 50, 63], principal: [40, 50, 63, 80, 100, 125, 160, 200, 225] },
+};
+// Factores de demanda por tamaño de vivienda (NEC-SB-IE, tabla 2). El de cargas especiales sale de la tabla 4
+const BAL_VIVIENDAS = {
+  mediana:  { nombre: 'Hasta 200 m²',       ilum: 70, tomas: 50 },
+  grande:   { nombre: 'De 201 a 400 m²',    ilum: 55, tomas: 40 },
+  especial: { nombre: 'Más de 400 m²',      ilum: 53, tomas: 30 },
+};
+const BAL_GRUPOS = { ilum: 'Iluminación', tomas: 'Tomacorrientes y equipos pequeños', esp: 'Cargas especiales' };
+const BAL_CAJAS = [4, 6, 8, 12, 16, 20, 24, 30, 42];
 const BAL_COMUNES = [
   ['Panel LED', 18, 'W', 120], ['Foco LED', 9, 'W', 120],
   ['Ducha eléctrica', 3500, 'W', 240], ['Cocina de inducción', 6000, 'W', 240], ['Calefón eléctrico', 8000, 'W', 240],
@@ -31,82 +41,175 @@ const BAL_COMUNES = [
 
 // ─── CÁLCULO ────────────────────────────────────────────────
 function balVacio() {
-  return { nombre: '', cliente: '', ubicacion: '', ilum: 0, tomas: 0, areas: { cocina: 0, lavado: 0, bano: 0, exterior: 0 }, equipos: [], demanda: 100 };
+  return {
+    nombre: '', cliente: '', ubicacion: '', ilum: 0, tomas: 0, areas: { cocina: 0, lavado: 0, bano: 0, exterior: 0 }, equipos: [],
+    caja: 0,                 // espacios de la caja existente; 0 = tablero nuevo
+    serie: 'enchufable', elegidos: {}, // breakers elegidos a mano: { clave del circuito: amperios }
+    vivienda: 'mediana', fd: { ilum: 70, tomas: 50, esp: 100 }, // fd solo cuenta si vivienda es 'propia'
+  };
 }
 function balWatts(valor, unidad, voltaje) {
   const v = parseFloat(valor) || 0;
   return unidad === 'kW' ? v * 1000 : unidad === 'A' ? v * voltaje : unidad === 'HP' ? v * BAL_REGLAS.wPorHP : v;
 }
 function balCalibre(breaker) {
-  return breaker <= 15 ? 14 : breaker <= 20 ? 12 : breaker <= 32 ? 10 : breaker <= 40 ? 8 : 6;
+  return breaker <= 16 ? 14 : breaker <= 20 ? 12 : breaker <= 32 ? 10 : breaker <= 40 ? 8 : 6;
 }
+// Alimentador de cobre THHN. Mínimo 6 AWG (NEC-SB-IE 5.5)
+function balAcometida(a) {
+  return [[63, '6'], [80, '4'], [100, '3'], [125, '1'], [150, '1/0'], [175, '2/0'], [200, '3/0'], [225, '4/0']].find(([m]) => a <= m)[1];
+}
+// Primer breaker de la lista que queda al 80 % o menos. 1e-9: que un redondeo no suba uno de más
+const balElegirBreaker = (lista, i, minimo = 0) => lista.find(b => b >= minimo && b * BAL_REGLAS.usoMax >= i - 1e-9) || null;
 // Reparte los puntos en la menor cantidad de circuitos, lo más parejos posible
 function balRepartir(total, max) {
   const n = Math.ceil(total / max);
   return Array.from({ length: n }, (_, i) => Math.floor(total / n) + (i < total % n ? 1 : 0));
 }
-function balEquipoCalc(e, cantidad = 1) {
-  const w = balWatts(e.valor, e.unidad, e.voltaje) * cantidad, i = w / e.voltaje;
-  const diseno = i * BAL_REGLAS.factorDiseno, notas = [];
-  // 1e-9: que un redondeo de decimales no suba un breaker de más
-  let breaker = BAL_BREAKERS.find(b => b >= diseno - 1e-9) || null;
-  if (breaker && e.voltaje === 240 && /^cocina/i.test(e.nombre.trim()) && breaker < BAL_REGLAS.cocina.breaker) {
-    breaker = BAL_REGLAS.cocina.breaker;
-    notas.push('Cocina: mínimo 40 A');
-  }
-  let awg = breaker ? balCalibre(breaker) : null;
-  if (awg > 10 && w > BAL_REGLAS.wEspecial) { awg = 10; notas.push('Carga especial: mínimo 10 AWG'); }
-  if (!breaker) notas.push('Supera 60 A: necesita diseño aparte');
-  return { w, i, breaker, awg, notas };
+// Potencia que admite un breaker de 1 polo al 80 %. 15 A → 1.440 W, 16 A → 1.536 W, 20 A → 1.920 W
+function balCapacidad(b, minimo) {
+  return BAL_SERIES[b.serie].circuitos.find(a => a >= minimo) * BAL_REGLAS.usoMax * 120;
+}
+function balMaxPuntos(b, tipo) {
+  const r = BAL_REGLAS[tipo];
+  return Math.min(r.max, Math.floor(balCapacidad(b, r.breaker) / r.w + 1e-9));
 }
 // Un equipo de 1.500 W o más lleva circuito propio. Los pequeños (paneles LED, focos…) comparten
-// circuito hasta 1.500 W, y si son luces, hasta 15 por circuito.
+// circuito hasta llenar el breaker más chico, y si son luces, hasta 15 por circuito.
 const BAL_ES_LUZ = /\b(led|focos?|focus|luminarias?|l[aá]mparas?|reflector(es)?)\b/i;
-function balEquipoCircuitos(e) {
-  const w = balWatts(e.valor, e.unidad, e.voltaje);
+function balEquipoCircuitos(b, e) {
+  const w = balWatts(e.valor, e.unidad, e.voltaje), luz = BAL_ES_LUZ.test(e.nombre);
   if (!(w > 0)) return [];
-  const porPotencia = w >= BAL_REGLAS.wEspecial ? 1 : Math.floor(BAL_REGLAS.wEspecial / w + 1e-9);
-  const max = BAL_ES_LUZ.test(e.nombre) ? Math.min(porPotencia, BAL_REGLAS.ilum.max) : porPotencia;
-  return balRepartir(e.cantidad, max).map(cant => ({ cant, ...balEquipoCalc(e, cant) }));
+  const unico = w >= BAL_REGLAS.wEspecial;
+  let max = unico ? 1 : Math.max(1, Math.floor(balCapacidad(b, 15) / w + 1e-9));
+  if (luz) max = Math.min(max, BAL_REGLAS.ilum.max);
+  const cocina = e.voltaje === 240 && /^cocina/i.test(e.nombre.trim());
+  const cants = balRepartir(e.cantidad, max);
+  return cants.map((cant, k) => ({
+    tipo: 'equipo', id: e.id, clave: `equipo-${e.id}-${k + 1}`, nombre: e.nombre, puntos: cant, v: e.voltaje, w: w * cant, unico,
+    grupo: luz ? 'ilum' : w > BAL_REGLAS.wEspecial ? 'esp' : 'tomas',
+    minimo: cocina ? BAL_REGLAS.cocina.breaker : 0, cocina, especial: w > BAL_REGLAS.wEspecial, notas: [],
+    desc: e.nombre + (cants.length > 1 ? ` ${k + 1}` : '') + (cant > 1 ? ` (${cant} × ${balUnidad(e)})` : ''),
+  }));
 }
 const balUnidad = e => `${String(e.valor).replace('.', ',')} ${e.unidad}`;
 function balCircuitosCalc(b) {
   const R = BAL_REGLAS, cs = [];
-  const de120 = (tipo, desc, w, breaker, notas, puntos) =>
-    cs.push({ tipo, desc, puntos, w, v: 120, i: w / 120, polos: 1, breaker, awg: balCalibre(breaker), notas });
-  balRepartir(b.ilum, R.ilum.max).forEach((n, k) => de120('ilum', `Iluminación ${k + 1}`, n * R.ilum.w, R.ilum.breaker, [], n));
-  balRepartir(b.tomas, R.tomas.max).forEach((n, k) => de120('tomas', `Tomacorrientes ${k + 1}`, n * R.tomas.w, R.tomas.breaker, [], n));
+  const de120 = (tipo, clave, grupo, desc, puntos, w, notas = []) =>
+    cs.push({ tipo, clave, grupo, desc, puntos, w, v: 120, minimo: R[tipo].breaker, notas });
+  balRepartir(b.ilum, balMaxPuntos(b, 'ilum')).forEach((n, k) => de120('ilum', `ilum-${k + 1}`, 'ilum', `Iluminación ${k + 1}`, n, n * R.ilum.w));
+  balRepartir(b.tomas, balMaxPuntos(b, 'tomas')).forEach((n, k) => de120('tomas', `tomas-${k + 1}`, 'tomas', `Tomacorrientes ${k + 1}`, n, n * R.tomas.w));
   Object.entries(BAL_AREAS).forEach(([k, a]) => {
     const n = b.areas[k] || 0;
-    for (let j = 1; j <= n; j++) de120('area', `Tomacorriente ${a.nombre}${n > 1 ? ' ' + j : ''}`, R.area.w, R.area.breaker, a.gfci ? ['Protección GFCI'] : [], 1);
+    for (let j = 1; j <= n; j++) de120('area', `${k}-${j}`, 'tomas', `Tomacorriente ${a.nombre}${n > 1 ? ' ' + j : ''}`, 1, R.area.w, a.gfci ? ['Protección GFCI'] : []);
   });
-  b.equipos.forEach(e => {
-    balEquipoCircuitos(e).forEach((c, k, todos) => cs.push({
-      tipo: 'equipo', id: e.id, nombre: e.nombre, puntos: c.cant, w: c.w, v: e.voltaje, i: c.i, polos: e.voltaje === 240 ? 2 : 1, breaker: c.breaker, awg: c.awg, notas: c.notas,
-      desc: e.nombre + (todos.length > 1 ? ` ${k + 1}` : '') + (c.cant > 1 ? ` (${c.cant} × ${balUnidad(e)})` : ''),
-    }));
-  });
-  cs.forEach((c, k) => { c.n = k + 1; });
+  b.equipos.forEach(e => cs.push(...balEquipoCircuitos(b, e)));
   return cs;
 }
+// Potencia instalada, factor y demanda de cada grupo
+function balDemandaCalc(b, cs) {
+  const inst = { ilum: 0, tomas: 0, esp: 0 };
+  cs.forEach(c => { inst[c.grupo] += c.w; });
+  const nEsp = cs.filter(c => c.grupo === 'esp').length;
+  const fd = b.vivienda === 'propia' ? { ...b.fd } : {
+    ilum: BAL_VIVIENDAS[b.vivienda].ilum, tomas: BAL_VIVIENDAS[b.vivienda].tomas,
+    esp: nEsp < 2 ? 100 : inst.esp < 10000 ? 80 : inst.esp <= 20000 ? 75 : 65, // tabla 4
+  };
+  const total = inst.ilum + inst.tomas + inst.esp;
+  const demanda = Object.keys(inst).reduce((s, g) => s + inst[g] * fd[g] / 100, 0);
+  return { inst, fd, total, demanda, factor: total ? demanda / total * 100 : 0 };
+}
+// Breaker, cable y uso de un circuito
+function balProteger(b, c) {
+  const lista = BAL_SERIES[b.serie].circuitos, unido = c.tipo === 'unido';
+  c.polos = c.v === 240 ? 2 : 1;
+  c.i = c.w / c.v; c.iDem = c.dem / c.v;
+  // Un breaker compartido se calcula con la demanda y no pasa de 20 A
+  const tope = unido ? 20 : Infinity;
+  c.auto = balElegirBreaker(lista.filter(a => a <= tope), unido ? c.iDem : c.i, c.minimo) || (unido ? tope : null);
+  c.breaker = lista.includes(b.elegidos[c.clave]) ? b.elegidos[c.clave] : c.auto;
+  if (!c.breaker) { c.awg = null; c.uso = null; c.nivel = 'err'; c.notas = [`Supera ${lista.at(-1)} A: necesita diseño aparte`]; return c; }
+  c.awg = balCalibre(c.breaker);
+  if (c.awg > 10 && c.especial) { c.awg = 10; c.notas.push('Carga especial: mínimo 10 AWG'); }
+  if (c.cocina) c.notas.push(c.breaker < c.minimo ? `La norma pide mínimo ${c.minimo} A para cocina` : `Cocina: mínimo ${c.minimo} A`);
+  c.usoTotal = c.i / c.breaker * 100;
+  c.uso = unido ? c.iDem / c.breaker * 100 : c.usoTotal;
+  c.nivel = c.uso > 80.0001 ? 'err' : c.usoTotal > 80.0001 ? 'warn' : 'ok';
+  if (unido) {
+    if (c.nivel === 'err') c.notas.push('Sobrecargado: usa más espacios');
+    else if (c.usoTotal > 100) c.notas.push('Puede saltar si se enciende todo a la vez');
+    if (c.conLuz && c.awg < 14) c.notas.push(`Si las luces tienen cable 14 AWG, usa breaker de ${lista[0]} A`);
+  } else if (c.nivel === 'err') c.notas.push('Breaker pequeño para esta carga');
+  return c;
+}
+// Une circuitos de 120 V para que quepan en los espacios de una caja existente.
+// Los de 240 V y los equipos de 1.500 W o más no se comparten.
+function balUnir(cs, espacios) {
+  const fijos = cs.filter(c => c.v === 240 || c.unico), libres = cs.filter(c => c.v === 120 && !c.unico);
+  const cupos = espacios - fijos.reduce((s, c) => s + (c.v === 240 ? 2 : 1), 0);
+  if (libres.length <= cupos) return cs;
+  if (cupos < 1) return null;
+  const dem = g => g.reduce((s, c) => s + c.dem, 0), luces = g => g.every(c => c.grupo === 'ilum'), conLuz = g => g.some(c => c.grupo === 'ilum');
+  const tope = 20 * BAL_REGLAS.usoMax * 120;
+  // 1) Uniendo de a dos los más livianos, sin mezclar luces con tomacorrientes si se puede
+  let a = libres.map(c => [c]);
+  while (a.length > cupos) {
+    let mejor = null;
+    for (let i = 0; i < a.length; i++) for (let j = i + 1; j < a.length; j++) {
+      const g = [...a[i], ...a[j]], costo = dem(g) + (conLuz(g) && !luces(g) ? 1000 : 0) + (dem(g) > tope ? 1e6 : 0);
+      if (!mejor || costo < mejor.costo) mejor = { i, j, g, costo };
+    }
+    a = a.filter((_, k) => k !== mejor.i && k !== mejor.j).concat([mejor.g]);
+  }
+  // 2) Si alguno se pasa, reparte de mayor a menor en el espacio menos cargado
+  if (a.some(g => dem(g) > tope)) {
+    const p = Array.from({ length: cupos }, () => []);
+    [...libres].sort((x, y) => y.dem - x.dem).forEach(c => p.reduce((m, g) => dem(g) < dem(m) ? g : m).push(c));
+    if (Math.max(...p.map(dem)) < Math.max(...a.map(dem))) a = p;
+  }
+  const orden = c => cs.indexOf(c);
+  const unidos = a.map(g => g.sort((x, y) => orden(x) - orden(y))).sort((x, y) => orden(x[0]) - orden(y[0])).map(g => g.length === 1 ? g[0] : {
+    tipo: 'unido', clave: g.map(c => c.clave).join('+'), desc: g.map(c => c.desc).join(' + '), partes: g.length,
+    puntos: g.reduce((s, c) => s + c.puntos, 0), w: g.reduce((s, c) => s + c.w, 0), dem: dem(g), v: 120,
+    minimo: Math.max(...g.map(c => c.minimo)), conLuz: conLuz(g), notas: [...new Set(g.flatMap(c => c.notas))],
+  });
+  return [...unidos, ...fijos];
+}
+const balCabe = cs => cs && cs.every(c => c.tipo !== 'unido' || c.dem / (20 * 120) <= BAL_REGLAS.usoMax + 1e-9);
+
 function balCalc(b) {
-  const cs = balCircuitosCalc(b);
-  let L1 = 0, L2 = 0;
-  cs.forEach(c => { c.l1 = c.l2 = 0; if (c.v === 240) { c.l1 = c.l2 = c.w / 2; L1 += c.l1; L2 += c.l2; } });
+  const base = balCircuitosCalc(b), d = balDemandaCalc(b, base);
+  base.forEach(c => { c.dem = c.w * d.fd[c.grupo] / 100; });
+  const polosDe = l => l.reduce((s, c) => s + (c.v === 240 ? 2 : 1), 0), polosBase = polosDe(base);
+  let cs = base, caja = null;
+  if (b.caja) {
+    const unidos = balUnir(base, b.caja);
+    let minimo = b.caja;
+    if (!balCabe(unidos)) while (++minimo < polosBase && !balCabe(balUnir(base, minimo)));
+    caja = { espacios: b.caja, cabe: balCabe(unidos), imposible: !unidos, minimo, antes: base.length };
+    if (unidos) cs = unidos;
+  }
+  cs.forEach((c, k) => { c.n = k + 1; balProteger(b, c); });
+  let L1 = 0, L2 = 0, d1 = 0, d2 = 0;
+  const n240 = cs.filter(c => c.v === 240).length;
+  // En una caja existente, cada línea tiene la mitad de los espacios
+  let c1 = caja && !caja.imposible ? b.caja / 2 - n240 : Infinity, c2 = c1;
+  cs.forEach(c => { c.l1 = c.l2 = 0; if (c.v === 240) { c.l1 = c.l2 = c.w / 2; L1 += c.l1; L2 += c.l2; d1 += c.dem / 2; d2 += c.dem / 2; } });
   // Greedy: de mayor a menor, cada carga de 120 V va a la línea con menos potencia acumulada
   cs.filter(c => c.v === 120).sort((x, y) => y.w - x.w).forEach(c => {
-    if (L1 <= L2) { c.l1 = c.w; L1 += c.w; } else { c.l2 = c.w; L2 += c.w; }
+    if (c2 < 1 || (L1 <= L2 && c1 >= 1)) { c.l1 = c.w; L1 += c.w; d1 += c.dem; c1--; } else { c.l2 = c.w; L2 += c.w; d2 += c.dem; c2--; }
   });
   const max = Math.max(L1, L2), min = Math.min(L1, L2);
   const desbalance = max > 0 ? (max - min) / max * 100 : 0;
-  const polos = cs.reduce((s, c) => s + c.polos, 0);
-  const iDiseno = max / 120 * (b.demanda / 100) * BAL_REGLAS.factorDiseno;
-  const pr = BAL_PRINCIPAL.find(([a]) => a >= iDiseno - 1e-9);
+  const iDemanda = Math.max(d1, d2) / 120, lista = BAL_SERIES[b.serie].principal;
+  const principalAuto = balElegirBreaker(lista, iDemanda);
+  const principal = lista.includes(b.elegidos.principal) ? b.elegidos.principal : principalAuto;
+  const polos = polosDe(cs);
   return {
-    cs, L1, L2, total: L1 + L2, i1: L1 / 120, i2: L2 / 120, neutro: Math.abs(L1 - L2) / 120,
+    cs, caja, L1, L2, total: L1 + L2, i1: L1 / 120, i2: L2 / 120, neutro: Math.abs(L1 - L2) / 120,
     desbalance, nivel: desbalance < 5 ? 'ok' : desbalance <= 10 ? 'warn' : 'err',
-    iDiseno, principal: pr ? pr[0] : null, principalAwg: pr ? pr[1] : null,
-    polos, reserva: Math.ceil(polos / 5), // NEC-SB-IE 6.d: una reserva por cada cinco salidas
+    d, iDemanda, principalAuto, principal, principalUso: principal ? iDemanda / principal * 100 : 0, principalAwg: principal ? balAcometida(principal) : null,
+    polos, polosBase, reserva: Math.ceil(polos / 5), // NEC-SB-IE 6.d: una reserva por cada cinco salidas
   };
 }
 
@@ -119,6 +222,10 @@ function balBreakerTxt(c) { return c.breaker ? `${c.polos}P - ${c.breaker} A` : 
 
 // ─── PANTALLA ───────────────────────────────────────────────
 function initBalance() {
+  const opciones = (id, lista) => { document.getElementById(id).innerHTML = lista.map(([v, t]) => `<option value="${v}">${esc(t)}</option>`).join(''); };
+  opciones('bal-caja', [[0, 'Tablero nuevo'], ...BAL_CAJAS.map(n => [n, `Caja existente de ${n} espacios`])]);
+  opciones('bal-serie', Object.entries(BAL_SERIES).map(([k, x]) => [k, x.nombre]));
+  opciones('bal-vivienda', [...Object.entries(BAL_VIVIENDAS).map(([k, x]) => [k, `Vivienda: ${x.nombre.toLowerCase()}`]), ['propia', 'Mis propios factores']]);
   document.getElementById('bal-areas').innerHTML = Object.entries(BAL_AREAS).map(([k, a]) => balPasoHTML(k, a)).join('');
   document.getElementById('bal-comunes').innerHTML = BAL_COMUNES.map((c, i) => `<button type="button" class="bal-chip" onclick="balComun(${i})">${esc(c[0])}</button>`).join('');
   balPintarDatos();
@@ -132,7 +239,7 @@ function balPasoHTML(k, a) {
 }
 function balPintarDatos() {
   ['nombre', 'cliente', 'ubicacion'].forEach(k => sSet('bal-' + k, bal[k]));
-  sSet('bal-ilum', bal.ilum || ''); sSet('bal-tomas', bal.tomas || ''); sSet('bal-demanda', bal.demanda);
+  sSet('bal-ilum', bal.ilum || ''); sSet('bal-tomas', bal.tomas || ''); sSet('bal-caja', bal.caja); sSet('bal-serie', bal.serie); sSet('bal-vivienda', bal.vivienda);
   balCancelarEquipo();
   balPintar();
 }
@@ -148,15 +255,37 @@ function balSumar(campo, paso) {
   balPintar();
 }
 function balArea(k, paso) { bal.areas[k] = Math.min(20, Math.max(0, bal.areas[k] + paso)); balPintar(); }
-function balDemanda(el) { bal.demanda = Math.min(100, Math.max(1, parseFloat(el.value) || 100)); balPintar(); }
+function balCaja(el) { bal.caja = parseInt(el.value, 10); balPintar(); }
+// Al cambiar de tipo, los breakers elegidos a mano ya no existen en la otra lista
+function balSerie(el) { bal.serie = el.value; bal.elegidos = {}; balPintar(); }
+function balVivienda(el) {
+  if (el.value === 'propia') bal.fd = balCalc(bal).d.fd; // parte de los que ya tenía
+  bal.vivienda = el.value;
+  balPintar();
+}
+function balFactor(grupo, el) {
+  bal.fd = { ...balCalc(bal).d.fd, [grupo]: Math.min(100, Math.max(1, parseFloat(el.value) || 100)) };
+  bal.vivienda = 'propia'; sSet('bal-vivienda', 'propia');
+  balPintar();
+}
+function balElegir(clave, el) {
+  const a = parseInt(el.value, 10);
+  if (a) bal.elegidos[clave] = a; else delete bal.elegidos[clave];
+  balPintar();
+}
+function balSelectBreaker(clave, lista, auto, polos, etiqueta) {
+  const op = bal.elegidos[clave];
+  return `<select class="bal-sel" aria-label="Breaker de ${esc(etiqueta)}" onchange="balElegir('${esc(clave)}',this)"><option value="0">${polos}P - ${auto} A</option>${lista.filter(a => a !== auto).map(a => `<option value="${a}"${a === op ? ' selected' : ''}>${polos}P - ${a} A</option>`).join('')}</select>`;
+}
+
 
 function balPintarEstado() {
   sTxt('bal-estado', balSinGuardar() ? 'Cambios sin guardar' : _balId ? 'Guardado' : 'Proyecto nuevo');
 }
 function balPintar() {
-  const r = balCalc(bal), nIlum = Math.ceil(bal.ilum / BAL_REGLAS.ilum.max), nTomas = Math.ceil(bal.tomas / BAL_REGLAS.tomas.max);
-  const circ = (n, a) => n ? `${n} ${n === 1 ? 'circuito' : 'circuitos'} de ${a} A` : `Máximo ${a === 15 ? 15 : 10} por circuito`;
-  sTxt('bal-ilum-nota', circ(nIlum, 15)); sTxt('bal-tomas-nota', circ(nTomas, 20));
+  const r = balCalc(bal), mIlum = balMaxPuntos(bal, 'ilum'), mTomas = balMaxPuntos(bal, 'tomas'), lista = BAL_SERIES[bal.serie].circuitos;
+  const circ = (puntos, max, a) => { const n = Math.ceil(puntos / max); return n ? `${n} ${n === 1 ? 'circuito' : 'circuitos'} de ${a} A` : `Máximo ${max} por circuito`; };
+  sTxt('bal-ilum-nota', circ(bal.ilum, mIlum, lista[0])); sTxt('bal-tomas-nota', circ(bal.tomas, mTomas, 20));
   Object.keys(BAL_AREAS).forEach(k => sTxt('bal-area-' + k, bal.areas[k]));
 
   // Balance
@@ -169,12 +298,21 @@ function balPintar() {
     </div>
     <dl class="bal-datos">
       <div><dt>Potencia total instalada</dt><dd>${balNum(r.total)} W</dd></div>
+      <div><dt>Factor de demanda total</dt><dd>${balNum(r.d.factor, 1)} %</dd></div>
+      <div class="bal-fuerte"><dt>Potencia demandada</dt><dd>${balNum(r.d.demanda)} W</dd></div>
       <div><dt>Corriente en el neutro</dt><dd>${balNum(r.neutro, 1)} A</dd></div>
-      <div><dt>Espacios en el tablero</dt><dd>${r.polos} + ${r.reserva} de reserva</dd></div>
+      <div><dt>Espacios en el tablero</dt><dd>${r.caja ? `${r.polos} de ${r.caja.espacios}` : `${r.polos} + ${r.reserva} de reserva`}</dd></div>
     </dl>
     <div class="bal-principal"><span>Breaker principal sugerido</span>
       <strong>${!hay ? '—' : r.principal ? `2P - ${r.principal} A` : 'Diseño especial'}</strong>
-      <small>${!hay ? '' : r.principal ? `Acometida: cobre THHN ${r.principalAwg} AWG` : 'La carga supera 225 A por línea'}</small></div>`;
+      <small>${!hay ? '' : r.principal ? `Uso ${balNum(r.principalUso)} % con la demanda · Acometida: cobre THHN ${r.principalAwg} AWG` : 'La demanda supera 180 A por línea'}</small>
+      ${hay && r.principalAuto ? `<div class="fld"><label>Elegir otro</label>${balSelectBreaker('principal', BAL_SERIES[bal.serie].principal, r.principalAuto, 2, 'principal')}</div>` : ''}
+      ${r.principalUso > 80.0001 ? '<small class="bal-mal">Pasa del 80 % de uso: elige uno más grande</small>' : ''}</div>`;
+
+  document.getElementById('bal-demanda').innerHTML = Object.entries(BAL_GRUPOS).map(([g, t]) => `<div class="bal-fd">
+    <b>${t}</b><span>${balNum(r.d.inst[g])} W</span>
+    <label><input class="num-plain" type="number" inputmode="decimal" min="1" max="100" value="${r.d.fd[g]}" aria-label="Factor de demanda de ${t}" onchange="balFactor('${g}',this)"> %</label>
+    <strong>${balNum(r.d.inst[g] * r.d.fd[g] / 100)} W</strong></div>`).join('');
 
   // En el celular, el resultado queda siempre a la vista mientras se agregan cargas
   document.getElementById('bal-mini').innerHTML = `<span><i class="bal-l1"></i>L1 <b>${balNum(r.L1)} W</b></span><span><i class="bal-l2"></i>L2 <b>${balNum(r.L2)} W</b></span><span class="${hay ? 'bal-t-' + r.nivel : ''}">Desb. <b>${balNum(r.desbalance, 1)} %</b></span>`;
@@ -184,34 +322,45 @@ function balPintar() {
     return `<div class="bal-eq${_balEditando === e.id ? ' on' : ''}"><div><b>${esc(e.nombre)}</b><small>${esc(balResumenEquipo(e))}</small></div>${balBotones(e.id, e.nombre)}</div>`;
   }).join('');
 
-  document.getElementById('bal-cuadro').innerHTML = hay ? balTablaHTML(r) : `<div class="empty"><div class="empty-ico"><i data-lucide="table-properties" style="width:36px;height:36px"></i></div><p>Agrega puntos, áreas o equipos y aquí aparecerá el cuadro de cargas.</p></div>`;
+  document.getElementById('bal-cuadro').innerHTML = hay ? balCajaHTML(r) + balTablaHTML(r) : `<div class="empty"><div class="empty-ico"><i data-lucide="table-properties" style="width:36px;height:36px"></i></div><p>Agrega puntos, áreas o equipos y aquí aparecerá el cuadro de cargas.</p></div>`;
   ['bal-btn-imprimir', 'bal-btn-pdf'].forEach(id => { document.getElementById(id).disabled = !hay; });
   balPintarEstado();
   refreshIcons();
 }
 // Ej: "7 × 18 W = 126 W · 120 V · 1P - 15 A · 14 AWG"
 function balResumenEquipo(e) {
-  const cs = balEquipoCircuitos(e), w = cs.reduce((s, c) => s + c.w, 0), polos = e.voltaje === 240 ? 2 : 1;
+  const cs = balEquipoCircuitos(bal, e).map(c => balProteger({ ...bal, elegidos: {} }, { ...c, dem: c.w })), w = cs.reduce((s, c) => s + c.w, 0), polos = e.voltaje === 240 ? 2 : 1;
   const total = e.cantidad > 1 ? `${e.cantidad} × ${balUnidad(e)} = ${balNum(w)} W` : e.unidad === 'W' ? balUnidad(e) : `${balUnidad(e)} = ${balNum(w)} W`;
   const c = cs[0]; // el más cargado
   if (!c) return 'Sin potencia: edita el valor';
-  return `${total} · ${e.voltaje} V · ${cs.length > 1 ? cs.length + ' circuitos de ' : ''}${c.breaker ? `${polos}P - ${c.breaker} A · ${c.awg} AWG` : 'supera 60 A, necesita diseño aparte'}`;
+  return `${total} · ${e.voltaje} V · ${cs.length > 1 ? cs.length + ' circuitos de ' : ''}${c.breaker ? `${polos}P - ${c.breaker} A · ${c.awg} AWG` : 'necesita diseño aparte, supera el breaker más grande'}`;
 }
 function balBotones(id, nombre) {
   return `<span class="bal-acc"><button type="button" class="btn btn-ghost btn-sm" aria-label="Editar ${esc(nombre)}" title="Editar" onclick="balEditarEquipo(${id})"><i data-lucide="pencil"></i></button><button type="button" class="btn btn-danger btn-sm" aria-label="Eliminar ${esc(nombre)}" title="Eliminar" onclick="balEliminarEquipo(${id})"><i data-lucide="trash-2"></i></button></span>`;
 }
+// Cómo quedan los circuitos en los espacios de una caja existente
+function balCajaHTML(r) {
+  const k = r.caja; if (!k) return '';
+  const u = k.antes - r.cs.length;
+  const msg = k.imposible ? ['err', `No caben en ${k.espacios} espacios`, `Los equipos de 240 V y los de 1.500 W o más no se pueden compartir. Necesitas una caja de al menos ${k.minimo} espacios.`]
+    : !k.cabe ? ['err', `En ${k.espacios} espacios quedan breakers sobrecargados`, `Necesitas al menos ${k.minimo} espacios para que ninguno pase del 80 %.`]
+    : u ? ['ok', `Caben: ${k.antes} circuitos en ${k.espacios} espacios`, 'Se unieron los circuitos más livianos. El uso de los compartidos se calcula con el factor de demanda.']
+    : ['ok', `Caben sin unir circuitos: ${r.polos} de ${k.espacios} espacios`, ''];
+  const col = (n, l) => `<div><h4>${n} <span>${balNum(l === 'l1' ? r.L1 : r.L2)} W</span></h4>${r.cs.filter(c => c[l]).map(c => `<div class="bal-mod bal-m-${c.nivel}"><b>${c.n}. ${esc(c.desc)}</b><small>${balBreakerTxt(c)}${c.uso === null ? '' : ` · uso ${balNum(c.uso)} %`}${c.v === 240 ? ' · ocupa L1 y L2' : ''}</small></div>`).join('')}${Array.from({ length: Math.max(0, k.espacios / 2 - r.cs.filter(c => c[l]).length) }, () => '<div class="bal-mod bal-libre">Libre</div>').join('')}</div>`;
+  return `<div class="bal-aviso bal-${msg[0]}" role="status"><strong>${msg[1]}</strong>${msg[2] ? `<p>${msg[2]}</p>` : ''}</div>${k.imposible ? '' : `<div class="bal-caja-dib">${col('L1', 'l1')}${col('L2', 'l2')}</div>`}`;
+}
 function balTablaHTML(r) {
   const w = n => n ? balNum(n) : '—';
-  return `<table class="bal-tabla"><thead><tr><th>N°</th><th>Circuito</th><th>Cantidad</th><th>Voltaje</th><th>Potencia (W)</th><th>Corriente (A)</th><th>Breaker</th><th>Cable THHN</th><th>L1 (W)</th><th>L2 (W)</th><th></th></tr></thead>
+  return `<table class="bal-tabla"><thead><tr><th>N°</th><th>Circuito</th><th>Cantidad</th><th>Voltaje</th><th>Potencia (W)</th><th>Corriente (A)</th><th>Breaker</th><th>Uso</th><th>Cable THHN</th><th>L1 (W)</th><th>L2 (W)</th><th></th></tr></thead>
   <tbody>${r.cs.map(c => `<tr>
     <td class="bt-n">${c.n}</td>
     <td class="bt-desc">${esc(c.desc)}${c.notas.map(n => `<small class="${c.breaker ? '' : 'bal-mal'}">${esc(n)}</small>`).join('')}</td>
     <td class="num" data-l="Cantidad">${c.puntos}</td><td class="num" data-l="Voltaje">${c.v} V</td>
     <td class="num" data-l="Potencia">${balNum(c.w)}<i> W</i></td><td class="num" data-l="Corriente">${balNum(c.i, 1)}<i> A</i></td>
-    <td class="${c.breaker ? '' : 'bal-mal'}" data-l="Breaker">${balBreakerTxt(c)}</td><td data-l="Cable">${c.awg ? c.awg + ' AWG' : '—'}</td>
+    <td class="${c.breaker ? '' : 'bal-mal'}" data-l="Breaker">${c.auto ? balSelectBreaker(c.clave, BAL_SERIES[bal.serie].circuitos, c.auto, c.polos, c.desc) : balBreakerTxt(c)}</td><td class="num bal-t-${c.nivel}" data-l="Uso"><b>${c.uso === null ? '—' : balNum(c.uso) + ' %'}</b></td><td data-l="Cable">${c.awg ? c.awg + ' AWG' : '—'}</td>
     <td class="num bal-c1" data-l="L1">${w(c.l1)}<i>${c.l1 ? ' W' : ''}</i></td><td class="num bal-c2" data-l="L2">${w(c.l2)}<i>${c.l2 ? ' W' : ''}</i></td>
     <td class="bt-acc">${c.tipo === 'equipo' ? balBotones(c.id, c.nombre) : ''}</td></tr>`).join('')}</tbody>
-  <tfoot><tr><td></td><td class="bt-desc">Total instalado</td><td></td><td></td><td class="num" data-l="Potencia">${balNum(r.total)}<i> W</i></td><td></td><td></td><td></td><td class="num bal-c1" data-l="L1">${balNum(r.L1)}<i> W</i></td><td class="num bal-c2" data-l="L2">${balNum(r.L2)}<i> W</i></td><td></td></tr></tfoot></table>`;
+  <tfoot><tr><td></td><td class="bt-desc">Total instalado</td><td></td><td></td><td class="num" data-l="Potencia">${balNum(r.total)}<i> W</i></td><td></td><td></td><td></td><td></td><td class="num bal-c1" data-l="L1">${balNum(r.L1)}<i> W</i></td><td class="num bal-c2" data-l="L2">${balNum(r.L2)}<i> W</i></td><td></td></tr></tfoot></table>`;
 }
 
 // ─── EQUIPOS ────────────────────────────────────────────────
@@ -318,7 +467,13 @@ function balLeerProyecto(p) {
   const cargas = Array.isArray(p.cargas) ? p.cargas : [];
   if (p.tipo === BAL_TIPO) {
     const d = cargas[0] || {};
-    b.ilum = parseInt(d.ilum, 10) || 0; b.tomas = parseInt(d.tomas, 10) || 0; b.demanda = parseFloat(d.demanda) || 100;
+    b.ilum = parseInt(d.ilum, 10) || 0; b.tomas = parseInt(d.tomas, 10) || 0;
+    if (BAL_CAJAS.includes(d.caja)) b.caja = d.caja;
+    if (BAL_SERIES[d.serie]) b.serie = d.serie;
+    if (d.elegidos && typeof d.elegidos === 'object') b.elegidos = { ...d.elegidos };
+    const pct = x => Math.min(100, Math.max(1, parseFloat(x) || 100));
+    if (d.fd) { b.fd = { ilum: pct(d.fd.ilum), tomas: pct(d.fd.tomas), esp: pct(d.fd.esp) }; b.vivienda = BAL_VIVIENDAS[d.vivienda] ? d.vivienda : 'propia'; }
+    else { const x = pct(d.demanda); b.fd = { ilum: x, tomas: x, esp: x }; b.vivienda = 'propia'; } // guardado con un solo porcentaje
     Object.keys(b.areas).forEach(k => { b.areas[k] = parseInt(d.areas?.[k], 10) || 0; });
     b.equipos = (d.equipos || []).map((e, i) => ({ id: i + 1, nombre: String(e.nombre || 'Equipo'), valor: parseFloat(e.valor) || 0, unidad: ['W', 'kW', 'A', 'HP'].includes(e.unidad) ? e.unidad : 'W', voltaje: e.voltaje === 240 ? 240 : 120, cantidad: parseInt(e.cantidad, 10) || 1 }));
   } else {
@@ -357,15 +512,17 @@ function balInforme() {
   return {
     r, fecha: new Date().toLocaleDateString('es-EC', { day: '2-digit', month: 'long', year: 'numeric' }),
     datos: [['Proyecto', bal.nombre.trim() || 'Sin nombre'], ['Cliente', bal.cliente.trim() || '-'], ['Ubicación', bal.ubicacion.trim() || '-'], ['Sistema', 'Monofásico 3 hilos, 120/240 V (L1, L2, N)']],
-    cabeza: ['N°', 'Circuito', 'Cantidad', 'Voltaje', 'Potencia (W)', 'Corriente (A)', 'Breaker', 'Cable THHN', 'L1 (W)', 'L2 (W)', 'Observación'],
-    filas: r.cs.map(c => [c.n, c.desc, c.puntos, c.v + ' V', balNum(c.w), balNum(c.i, 1), balBreakerTxt(c), c.awg ? c.awg + ' AWG' : '-', n(c.l1), n(c.l2), c.notas.join('. ')].map(String)),
-    pie: ['', 'TOTAL INSTALADO', '', '', balNum(r.total), '', '', '', balNum(r.L1), balNum(r.L2), ''],
+    cabeza: ['N°', 'Circuito', 'Cantidad', 'Voltaje', 'Potencia (W)', 'Corriente (A)', 'Breaker', 'Uso', 'Cable THHN', 'L1 (W)', 'L2 (W)', 'Observación'],
+    filas: r.cs.map(c => [c.n, c.desc, c.puntos, c.v + ' V', balNum(c.w), balNum(c.i, 1), balBreakerTxt(c), c.uso === null ? '-' : balNum(c.uso) + ' %', c.awg ? c.awg + ' AWG' : '-', n(c.l1), n(c.l2), c.notas.join('. ')].map(String)),
+    pie: ['', 'TOTAL INSTALADO', '', '', balNum(r.total), '', '', '', '', balNum(r.L1), balNum(r.L2), ''],
     resumen: [
       ['Potencia L1', `${balNum(r.L1)} W (${balNum(r.i1, 1)} A)`], ['Potencia L2', `${balNum(r.L2)} W (${balNum(r.i2, 1)} A)`],
       ['Desbalance', `${balNum(r.desbalance, 1)} % - ${BAL_NIVEL[r.nivel]}`], ['Corriente en el neutro', `${balNum(r.neutro, 1)} A`],
-      ['Potencia total instalada', `${balNum(r.total)} W`], ['Demanda aplicada', `${balNum(bal.demanda)} %`],
-      ['Breaker principal', r.principal ? `2P - ${r.principal} A` : 'Diseño especial'], ['Acometida', r.principal ? `Cobre THHN ${r.principalAwg} AWG` : 'Diseño especial'],
-      ['Espacios en el tablero', `${r.polos} ocupados + ${r.reserva} de reserva`],
+      ['Potencia total instalada', `${balNum(r.total)} W`], ['Potencia demandada', `${balNum(r.d.demanda)} W (factor total ${balNum(r.d.factor, 1)} %)`],
+      ['Factores de demanda', `Luces ${balNum(r.d.fd.ilum)} %, tomas ${balNum(r.d.fd.tomas)} %, especiales ${balNum(r.d.fd.esp)} %`],
+      ['Breaker principal', r.principal ? `2P - ${r.principal} A (uso ${balNum(r.principalUso)} %)` : 'Diseño especial'], ['Acometida', r.principal ? `Cobre THHN ${r.principalAwg} AWG` : 'Diseño especial'],
+      ['Espacios en el tablero', r.caja ? `${r.polos} de ${r.caja.espacios}${r.caja.cabe ? '' : ` - Insuficiente, mínimo ${r.caja.minimo}`}` : `${r.polos} ocupados + ${r.reserva} de reserva`],
+      ['Tipo de breaker', bal.serie === 'din' ? 'Riel DIN' : 'Enchufable'],
     ],
     autor: [usuario?.nombre, usuario?.apellido].filter(Boolean).join(' '),
   };
@@ -407,17 +564,17 @@ async function balPDF() {
     const der = { halign: 'right' }, cen = { halign: 'center' };
     doc.autoTable({
       head: [f.cabeza], body: f.filas, foot: [f.pie], showFoot: 'lastPage', startY: 50, margin: { left: m, right: m, bottom: 16, top: 14 }, theme: 'grid',
-      styles: { fontSize: 8.5, cellPadding: 1.9, textColor: negro, lineColor: [210, 210, 210], lineWidth: .1, valign: 'middle' },
+      styles: { fontSize: 8.5, cellPadding: 1.7, textColor: negro, lineColor: [210, 210, 210], lineWidth: .1, valign: 'middle' },
       headStyles: { fillColor: [18, 23, 41], textColor: 255, halign: 'center' }, footStyles: { fillColor: [255, 246, 204], textColor: negro, fontStyle: 'bold' },
-      columnStyles: { 0: { ...cen, cellWidth: 9 }, 2: { ...cen, cellWidth: 17 }, 3: { ...cen, cellWidth: 16 }, 4: der, 5: der, 6: cen, 7: cen, 8: der, 9: der, 10: { cellWidth: 48 } },
-      didParseCell: d => { if (d.section === 'foot' && [4, 8, 9].includes(d.column.index)) d.cell.styles.halign = 'right'; },
+      columnStyles: { 0: { ...cen, cellWidth: 9 }, 2: { ...cen, cellWidth: 17 }, 3: { ...cen, cellWidth: 16 }, 4: der, 5: der, 6: { ...cen, cellWidth: 20 }, 7: { ...der, cellWidth: 14 }, 8: { ...cen, cellWidth: 19 }, 9: der, 10: der, 11: { cellWidth: 52 } },
+      didParseCell: d => { if (d.section === 'foot' && [4, 9, 10].includes(d.column.index)) d.cell.styles.halign = 'right'; },
     });
     let y = doc.lastAutoTable.finalY + 8;
-    if (y > H - 48) { doc.addPage(); y = 16; }
+    if (y > H - 52) { doc.addPage(); y = 16; }
     const c3 = (W - 2 * m) / 3;
     f.resumen.forEach(([k, v], i) => {
       const x = m + (i % 3) * c3, yy = y + Math.floor(i / 3) * 11;
-      txt(k, x, yy, 8, 'normal', gris); txt(v, x, yy + 4.8, 10.5, 'bold', negro);
+      txt(k, x, yy, 8, 'normal', gris); txt(v, x, yy + 4.8, 10, 'bold', negro);
     });
     const pags = doc.internal.getNumberOfPages();
     for (let i = 1; i <= pags; i++) {
