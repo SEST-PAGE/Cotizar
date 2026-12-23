@@ -21,9 +21,14 @@ const BAL_AREAS = {
   bano:     { nombre: 'Baño',                icono: 'bath',  gfci: true },
   exterior: { nombre: 'Exterior',            icono: 'trees', gfci: true },
 };
-// Interruptores Schneider Electric Easy9, curva C, 6 kA. Modelo: EZ9F56 + polos + amperios
-const BAL_EASY9 = [6, 10, 16, 20, 25, 32, 40, 50, 63];
-const balModelo = (polos, a) => `EZ9F56${polos}${String(a).padStart(2, '0')}`;
+// Breakers enchufables Schneider Electric (no son de riel DIN), según su lista de precios de Ecuador:
+// línea QOvs hasta 63 A y línea QO para principales de 70 a 100 A. En 2 polos no hay de 10 ni de 25 A
+const BAL_BREAKERS = {
+  1: [10, 16, 20, 25, 32, 40, 50, 63],
+  2: [16, 20, 32, 40, 50, 63],
+  principal: [16, 20, 32, 40, 50, 63, 70, 80, 90, 100],
+};
+const balModelo = (polos, a) => `QO${polos}${a}${a <= 63 ? 'VSC6' : ''}`;
 // Factores de demanda por tamaño de vivienda (NEC-SB-IE, tabla 2). El de cargas especiales sale de la tabla 4
 const BAL_VIVIENDAS = {
   mediana:  { nombre: 'Hasta 200 m²',       ilum: 70, tomas: 50 },
@@ -122,8 +127,9 @@ function balDemandaCalc(b, cs) {
 }
 // Breaker, cable y uso de un circuito
 function balProteger(b, c) {
-  const lista = BAL_EASY9, unido = c.tipo === 'unido';
+  const unido = c.tipo === 'unido';
   c.polos = c.v === 240 ? 2 : 1;
+  const lista = BAL_BREAKERS[c.polos];
   c.volt = balVolt(b, c.v);
   c.i = c.w / c.volt; c.iDem = c.dem / c.volt;
   // Un breaker compartido se calcula con la demanda y no pasa de 20 A
@@ -265,7 +271,7 @@ function balCalc(b) {
   // Corriente de cada línea: lo conectado a 120 V más lo conectado entre L1 y L2
   const w240 = cs.reduce((s, c) => s + (c.v === 240 ? c.w : 0), 0), dem240 = cs.reduce((s, c) => s + (c.v === 240 ? c.dem : 0), 0);
   const amperios = (linea, entreLineas) => (linea - entreLineas / 2) / b.v120 + entreLineas / b.v240;
-  const iDem1 = amperios(d1, dem240), iDem2 = amperios(d2, dem240), iDemanda = Math.max(iDem1, iDem2), lista = BAL_EASY9;
+  const iDem1 = amperios(d1, dem240), iDem2 = amperios(d2, dem240), iDemanda = Math.max(iDem1, iDem2), lista = BAL_BREAKERS.principal;
   // El principal no puede ser menor que el breaker más grande del tablero
   const principalAuto = balElegirBreaker(lista, iDemanda, Math.max(0, ...cs.map(c => c.breaker || 0)));
   const principalMin = Math.ceil(iDemanda / BAL_REGLAS.usoMax - 1e-9);
@@ -350,9 +356,9 @@ function balElegir(clave, el) {
   if (a) bal.elegidos[clave] = a; else delete bal.elegidos[clave];
   balPintar();
 }
-function balSelectBreaker(clave, auto, polos, etiqueta) {
+function balSelectBreaker(clave, lista, auto, polos, etiqueta) {
   const op = bal.elegidos[clave];
-  return `<select class="bal-sel" aria-label="Breaker de ${esc(etiqueta)}" onchange="balElegir('${esc(clave)}',this)"><option value="0">${polos}P - ${auto} A</option>${BAL_EASY9.filter(a => a !== auto).map(a => `<option value="${a}"${a === op ? ' selected' : ''}>${polos}P - ${a} A</option>`).join('')}</select>`;
+  return `<select class="bal-sel" aria-label="Breaker de ${esc(etiqueta)}" onchange="balElegir('${esc(clave)}',this)"><option value="0">${polos}P - ${auto} A</option>${lista.filter(a => a !== auto).map(a => `<option value="${a}"${a === op ? ' selected' : ''}>${polos}P - ${a} A</option>`).join('')}</select>`;
 }
 
 function balPintarEstado() {
@@ -386,10 +392,10 @@ function balPintar() {
       <div><dt>Espacios en el tablero</dt><dd>${r.caja ? `${r.polos} de ${r.caja.espacios}` : `${r.polos} + ${r.reserva} de reserva`}</dd></div>
     </dl>
     <div class="bal-principal"><span>Breaker principal sugerido</span>
-      <strong>${!hay ? '—' : r.principal ? `2P - ${r.principal} A` : `Más de ${BAL_EASY9.at(-1)} A`}</strong>
+      <strong>${!hay ? '—' : r.principal ? `2P - ${r.principal} A` : `Más de ${BAL_BREAKERS.principal.at(-1)} A`}</strong>
       ${hay && r.principal ? `<b class="bal-cod">Schneider ${balModelo(2, r.principal)}</b>` : ''}
-      <small>${!hay ? '' : r.principal ? `Uso ${balNum(r.principalUso)} % con la demanda · Acometida: cobre THHN ${r.principalAwg} AWG` : `Se necesita uno de ${r.principalMin} A o más, y la línea Easy9 llega a 63 A${r.principalAwg ? ` · Acometida: cobre THHN ${r.principalAwg} AWG` : ''}`}</small>
-      ${hay && r.principalAuto ? `<div class="fld"><label>Elegir otro</label>${balSelectBreaker('principal', r.principalAuto, 2, 'principal')}</div>` : ''}
+      <small>${!hay ? '' : r.principal ? `Uso ${balNum(r.principalUso)} % con la demanda · Acometida: cobre THHN ${r.principalAwg} AWG` : `Se necesita uno de ${r.principalMin} A o más, y los enchufables Schneider llegan a 100 A${r.principalAwg ? ` · Acometida: cobre THHN ${r.principalAwg} AWG` : ''}`}</small>
+      ${hay && r.principalAuto ? `<div class="fld"><label>Elegir otro</label>${balSelectBreaker('principal', BAL_BREAKERS.principal, r.principalAuto, 2, 'principal')}</div>` : ''}
       ${r.principalUso > 80.0001 ? '<small class="bal-mal">Pasa del 80 % de uso: elige uno más grande</small>' : ''}</div>`;
 
   const fds = Object.values(r.d.fd), igual = fds.every(x => x === fds[0]);
@@ -443,7 +449,7 @@ function balTablaHTML(r) {
     <td class="bt-desc">${esc(c.desc)}${c.notas.map(n => `<small class="${c.breaker ? '' : 'bal-mal'}">${esc(n)}</small>`).join('')}</td>
     <td class="num" data-l="Cantidad">${c.puntos}</td><td class="num" data-l="Voltaje">${balNum(c.volt, c.volt % 1 ? 1 : 0)} V</td>
     <td class="num" data-l="Potencia">${balNum(c.w)}<i> W</i></td><td class="num" data-l="Corriente">${balNum(c.i, 1)}<i> A</i></td>
-    <td class="${c.breaker ? '' : 'bal-mal'}" data-l="Breaker">${c.auto ? balSelectBreaker(c.clave, c.auto, c.polos, c.desc) + `<small class="bal-cod">${c.modelo}</small>` : balBreakerTxt(c)}</td><td class="num bal-t-${c.nivel}" data-l="Uso"><b>${c.uso === null ? '—' : balNum(c.uso) + ' %'}</b></td><td data-l="Cable">${c.awg ? c.awg + ' AWG' : '—'}</td>
+    <td class="${c.breaker ? '' : 'bal-mal'}" data-l="Breaker">${c.auto ? balSelectBreaker(c.clave, BAL_BREAKERS[c.polos], c.auto, c.polos, c.desc) + `<small class="bal-cod">${c.modelo}</small>` : balBreakerTxt(c)}</td><td class="num bal-t-${c.nivel}" data-l="Uso"><b>${c.uso === null ? '—' : balNum(c.uso) + ' %'}</b></td><td data-l="Cable">${c.awg ? c.awg + ' AWG' : '—'}</td>
     <td class="num bal-c1" data-l="L1">${w(c.l1)}<i>${c.l1 ? ' W' : ''}</i></td><td class="num bal-c2" data-l="L2">${w(c.l2)}<i>${c.l2 ? ' W' : ''}</i></td>
     <td class="bt-acc">${c.tipo === 'equipo' ? balBotones(c.id, c.nombre) : ''}</td></tr>`).join('')}</tbody>
   <tfoot><tr><td></td><td class="bt-desc">Total instalado</td><td></td><td></td><td class="num" data-l="Potencia">${balNum(r.total)}<i> W</i></td><td></td><td></td><td></td><td></td><td class="num bal-c1" data-l="L1">${balNum(r.L1)}<i> W</i></td><td class="num bal-c2" data-l="L2">${balNum(r.L2)}<i> W</i></td><td></td></tr></tfoot></table>`;
@@ -598,7 +604,7 @@ function balInforme() {
   return {
     r, fecha: new Date().toLocaleDateString('es-EC', { day: '2-digit', month: 'long', year: 'numeric' }),
     datos: [['Proyecto', bal.nombre.trim() || 'Sin nombre'], ['Cliente', bal.cliente.trim() || '-'], ['Ubicación', bal.ubicacion.trim() || '-'], ['Sistema', `Monofásico 3 hilos, ${String(bal.v120).replace('.', ',')}/${String(bal.v240).replace('.', ',')} V (L1, L2, N)`]],
-    cabeza: ['N°', 'Circuito', 'Cantidad', 'Voltaje', 'Potencia (W)', 'Corriente (A)', 'Breaker', 'Schneider Easy9', 'Uso', 'Cable THHN', 'L1 (W)', 'L2 (W)', 'Observación'],
+    cabeza: ['N°', 'Circuito', 'Cantidad', 'Voltaje', 'Potencia (W)', 'Corriente (A)', 'Breaker', 'Modelo Schneider', 'Uso', 'Cable THHN', 'L1 (W)', 'L2 (W)', 'Observación'],
     filas: r.cs.map(c => [c.n, c.desc, c.puntos, balNum(c.volt, c.volt % 1 ? 1 : 0) + ' V', balNum(c.w), balNum(c.i, 1), balBreakerTxt(c), c.modelo || '-', c.uso === null ? '-' : balNum(c.uso) + ' %', c.awg ? c.awg + ' AWG' : '-', n(c.l1), n(c.l2), c.notas.join('. ')].map(String)),
     pie: ['', 'TOTAL INSTALADO', '', '', balNum(r.total), '', '', '', '', '', balNum(r.L1), balNum(r.L2), ''],
     resumen: [
@@ -607,7 +613,7 @@ function balInforme() {
       ['Potencia total instalada', `${balNum(r.total)} W`], ['Potencia demandada', `${balNum(r.d.demanda)} W (factor total ${balNum(r.d.factor, 1)} %)`],
       ['Corriente de consumo con demanda', `${balNum(r.iTotal, 1)} A (L1 ${balNum(r.iDem1, 1)} A, L2 ${balNum(r.iDem2, 1)} A)`],
       ['Factores de demanda', `Luces ${balNum(r.d.fd.ilum)} %, tomas ${balNum(r.d.fd.tomas)} %, especiales ${balNum(r.d.fd.esp)} %`],
-      ['Breaker principal', r.principal ? `2P - ${r.principal} A, ${balModelo(2, r.principal)} (uso ${balNum(r.principalUso)} %)` : `${r.principalMin} A o más (fuera de la línea Easy9)`], ['Acometida', r.principalAwg ? `Cobre THHN ${r.principalAwg} AWG` : 'Diseño especial'],
+      ['Breaker principal', r.principal ? `2P - ${r.principal} A, ${balModelo(2, r.principal)} (uso ${balNum(r.principalUso)} %)` : `${r.principalMin} A o más (los enchufables Schneider llegan a 100 A)`], ['Acometida', r.principalAwg ? `Cobre THHN ${r.principalAwg} AWG` : 'Diseño especial'],
       ['Espacios en el tablero', r.caja ? `${r.polos} de ${r.caja.espacios}${r.caja.cabe ? '' : ` - Insuficiente, mínimo ${r.caja.minimo}`}` : `${r.polos} ocupados + ${r.reserva} de reserva`],
     ],
     autor: [usuario?.nombre, usuario?.apellido].filter(Boolean).join(' '),
