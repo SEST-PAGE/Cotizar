@@ -1,12 +1,12 @@
 // ══════════════════════════════════════════════════════════════
-//  SEST · Service Worker  v1.6
+//  SEST · Service Worker  v1.7
 //  Estrategia:
 //    • Assets estáticos  → Cache First  (rápido, offline OK)
 //    • Llamadas /api/*   → SOLO red (nunca se cachean: contienen datos privados de cada usuario)
 //    • Resto             → Network First con fallback a cache
 // ══════════════════════════════════════════════════════════════
 
-const CACHE_NAME   = 'sest-v1.6';
+const CACHE_NAME   = 'sest-v1.7';
 // Sin .html: Cloudflare redirige /dashboard.html y una respuesta redirigida no sirve para abrir una página
 const OFFLINE_PAGE = '/dashboard';
 
@@ -31,6 +31,10 @@ const PRECACHE_ASSETS = [
   '/vendor/jspdf-2.5.1.umd.min.js',
   '/vendor/jspdf-autotable-3.5.31.min.js',
 ];
+
+// La app de Android, sin internet, responde con la copia de la web que lleva dentro
+// (cabecera X-Copia). Sirve si aquí no hay nada, pero no reemplaza lo ya guardado.
+const esCopia = r => r.headers.has('X-Copia');
 
 // ── INSTALL: precarga assets clave ───────────────────────────
 self.addEventListener('install', event => {
@@ -101,6 +105,7 @@ async function cacheFirst(request) {
   try {
     const response = await fetch(request);
     if (response && response.status === 200) {
+      if (esCopia(response)) return await caches.match(request, { ignoreSearch: true }) || response;
       const cache = await caches.open(CACHE_NAME);
       await cache.put(request, response.clone());
       // Las versiones anteriores del mismo archivo (?v=) ya no se usan
@@ -134,6 +139,7 @@ async function networkOnly(request) {
 async function networkFirstWithFallback(request, event) {
   const deRed = fetch(request).then(async response => {
     if (response && response.status === 200) {
+      if (esCopia(response)) return await caches.match(request) || response;
       const cache = await caches.open(CACHE_NAME);
       await cache.put(request, response.clone());
     }
