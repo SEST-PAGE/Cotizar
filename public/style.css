@@ -72,12 +72,14 @@ body{
 
 /* Cabecera */
 .sb-brand{display:flex;align-items:center;gap:12px;min-height:72px;padding:14px;position:relative}
-.sb-logo{width:44px;height:44px;flex-shrink:0;overflow:hidden;border-radius:13px;background:#000;border:1px solid rgba(245,200,0,.3)}
+.sb-logo{width:40px;height:40px;flex-shrink:0;overflow:hidden;border-radius:10px;filter:drop-shadow(0 0 10px rgba(245,200,0,.35))}
+.sb-logo:hover{filter:drop-shadow(0 0 16px rgba(245,200,0,.55));transform:scale(1.05)}
 .sb-logo img{width:100%;height:100%;object-fit:cover}
 .sb-info{flex:1;min-width:0;overflow:hidden;white-space:nowrap}
 .sb-name{font-size:17px;font-weight:700;line-height:1.2;letter-spacing:.2px;color:var(--t1)}
 .sb-tag{margin-top:2px;font-size:12px;color:var(--t2)}
 .sb-toggle{display:flex;align-items:center;justify-content:center;width:32px;height:32px;flex-shrink:0;margin-right:-4px;border:0;border-radius:9px;background:none;color:var(--t2);cursor:pointer;transition:color .15s,background .15s}
+.sb-cerrar{display:none}
 .sb-toggle:hover{color:var(--acc);background:var(--s3)}
 .sb-toggle svg{width:18px;height:18px}
 
@@ -117,7 +119,7 @@ body{
   .sidebar.collapsed{width:var(--sw-col)}
   .sidebar.collapsed :is(.sb-info,.sb-toggle,.nav-txt,.nav-lbl-txt){display:none}
   .sidebar.collapsed .sb-brand{padding:14px 0;justify-content:center}
-  .sidebar.collapsed .sb-logo{width:40px;height:40px;cursor:pointer}
+  .sidebar.collapsed .sb-logo{cursor:pointer}
   .sidebar.collapsed .nav{padding:4px 8px 12px}
   .sidebar.collapsed .nav-cta{height:42px}
   .sidebar.collapsed .nav-lbl{height:1px;margin:12px 8px;padding:0;background:var(--bd2)}
@@ -923,9 +925,10 @@ mark{background:rgba(245,200,0,.2);color:var(--t1);border-radius:2px;padding:0 1
   body:has(input:not([type=checkbox]):focus,textarea:focus) .bnav{visibility:hidden;transition:none}
 
   /* ── Menú lateral ── */
-  .sidebar{width:min(300px,86vw)!important;border-radius:0 24px 24px 0;background:var(--s1)}
-  .sb-brand{padding:18px 16px 14px}
-  .sb-logo{width:50px;height:50px;border-radius:15px}
+  .sidebar{width:100%!important;border-right:0;background:var(--s1)}
+  .sb-brand{padding:calc(18px + env(safe-area-inset-top)) 16px 14px}
+  .sb-cerrar{display:flex;align-items:center;justify-content:center;width:44px;height:44px;flex-shrink:0;border:0;border-radius:13px;background:var(--s2);color:var(--t1)}
+  .sb-cerrar svg{width:22px;height:22px}
   .sb-name{font-size:19px}
   .sb-tag{font-size:13px}
   .nav{padding:4px 14px 14px}
