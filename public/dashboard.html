@@ -13,7 +13,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600;9..40,700&family=DM+Mono:wght@400;500&display=swap"
     rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=1.1.4" />
+  <link rel="stylesheet" href="style.css?v=1.1.5" />
   <script src="/vendor/lucide-0.460.0.min.js"></script>
   <script src="/vendor/html2pdf-0.10.1.bundle.min.js"></script>
   <script src="/vendor/jspdf-2.5.1.umd.min.js"></script>
@@ -1262,11 +1262,6 @@
                   <div class="bal-paso-txt"><b>Tomacorrientes generales</b><small>200 W cada uno · <span id="bal-tomas-nota"></span></small></div>
                   <div class="bal-paso"><button type="button" aria-label="Quitar un tomacorriente" onclick="balSumar('tomas',-1)">−</button><input id="bal-tomas" class="num-plain" type="number" inputmode="numeric" min="0" max="500" placeholder="0" aria-label="Tomacorrientes generales" oninput="balPuntos('tomas',this)" /><button type="button" aria-label="Agregar un tomacorriente" onclick="balSumar('tomas',1)">+</button></div>
                 </div>
-              </section>
-              <section class="bal-caja">
-                <h3>Tomacorrientes especiales por área</h3>
-                <p class="bal-ayuda">Cada área lleva su propio circuito.</p>
-                <div id="bal-areas"></div>
               </section>
               <section class="bal-caja">
                 <h3>Equipos y cargas dedicadas</h3>
@@ -2579,7 +2574,7 @@
   <div id="bal-impresion"></div>
   <div id="pdf-template"></div>
   <div id="toast"></div>
-  <script src="BalanceCargas.js?v=1.5.0"></script>
+  <script src="BalanceCargas.js?v=1.6.0"></script>
   <script src="IVAConfig.js?v=1.1.21"></script>
   <!-- MODAL: Guardar cálculo de cable -->
   <div class="modal-bg" id="m-cc-guardar" onclick="if (event.target === this) closeModal('m-cc-guardar');">

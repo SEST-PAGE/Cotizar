@@ -1498,8 +1498,7 @@ h3 + .bal-paso-fila{border-top:0;padding-top:0}
 .bal-paso:focus-within{border-color:var(--acc)}
 .bal-paso button{width:40px;height:100%;background:none;border:0;color:var(--acc);font-size:20px;line-height:1;cursor:pointer;touch-action:manipulation}
 .bal-paso button:hover{background:rgba(245,200,0,.1)}
-.bal-paso input,.bal-paso b{width:48px;height:100%;padding:0;border:0;background:none;outline:none;color:var(--t1);font:600 15px 'Inter',sans-serif;text-align:center}
-.bal-paso b{display:flex;align-items:center;justify-content:center;width:36px}
+.bal-paso input{width:48px;height:100%;padding:0;border:0;background:none;outline:none;color:var(--t1);font:600 15px 'Inter',sans-serif;text-align:center}
 /* Equipos */
 .bal-chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 16px}
 .bal-chip{padding:7px 12px;background:var(--s2);border:1px solid var(--bd2);border-radius:99px;color:var(--t1);font:500 13px 'Inter',sans-serif;cursor:pointer}
@@ -1580,7 +1579,7 @@ h3 + .bal-paso-fila{border-top:0;padding-top:0}
   .bal-sel{width:100%;min-width:0;height:44px;padding:0 4px;font-size:14px}
   .bal-caja-dib{gap:8px}.bal-mod{padding:9px 10px}
   .bal-caja .fld input,.bal-caja .fld select{height:46px}
-  .bal-paso{height:44px}.bal-paso button{width:42px}.bal-paso input{width:42px;font-size:16px}.bal-paso b{width:32px}
+  .bal-paso{height:44px}.bal-paso button{width:42px}.bal-paso input{width:42px;font-size:16px}
   .bal-paso-txt b{font-size:15px}
   .bal-chips{flex-wrap:nowrap;overflow-x:auto;margin:12px -16px 14px;padding:0 16px;scrollbar-width:none}
   .bal-chip{flex-shrink:0;height:40px;padding:0 14px;font-size:14px}

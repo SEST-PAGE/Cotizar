@@ -9,17 +9,10 @@
 const BAL_REGLAS = {
   ilum:  { w: 100, max: 15, breaker: 16 },
   tomas: { w: 200, max: 10, breaker: 20 },
-  area:  { w: 1500, breaker: 20 },
   wPorHP: 746,
   usoMax: 0.8,     // el breaker trabaja hasta el 80 % (equivale al factor de diseño del 125 %)
   wEspecial: 1500, // sobre esta potencia es "carga especial": circuito propio y cable mínimo 10 AWG
   cocina: { breaker: 40 },
-};
-const BAL_AREAS = {
-  cocina:   { nombre: 'Cocina / mesón',      icono: 'cooking-pot' },
-  lavado:   { nombre: 'Lavado / planchado',  icono: 'washing-machine' },
-  bano:     { nombre: 'Baño',                icono: 'bath',  gfci: true },
-  exterior: { nombre: 'Exterior',            icono: 'trees', gfci: true },
 };
 // Breakers enchufables Schneider Electric (no son de riel DIN), según su lista de precios de Ecuador:
 // línea QOvs hasta 63 A y línea QO para principales de 70 a 100 A. En 2 polos no hay de 10 ni de 25 A
@@ -46,7 +39,7 @@ const BAL_COMUNES = [
 // ─── CÁLCULO ────────────────────────────────────────────────
 function balVacio() {
   return {
-    nombre: '', cliente: '', ubicacion: '', ilum: 0, tomas: 0, areas: { cocina: 0, lavado: 0, bano: 0, exterior: 0 }, equipos: [],
+    nombre: '', cliente: '', ubicacion: '', ilum: 0, tomas: 0, equipos: [],
     caja: 0,                 // espacios de la caja existente; 0 = tablero nuevo
     v120: 120, v240: 240,    // voltaje medido
     elegidos: {},            // breakers elegidos a mano: { clave del circuito: amperios }
@@ -101,14 +94,10 @@ function balEquipoCircuitos(b, e) {
 const balUnidad = e => `${String(e.valor).replace('.', ',')} ${e.unidad}`;
 function balCircuitosCalc(b) {
   const R = BAL_REGLAS, cs = [];
-  const de120 = (tipo, clave, grupo, desc, puntos, w, notas = []) =>
-    cs.push({ tipo, clave, grupo, desc, puntos, w, v: 120, minimo: R[tipo].breaker, notas });
+  const de120 = (tipo, clave, grupo, desc, puntos, w) =>
+    cs.push({ tipo, clave, grupo, desc, puntos, w, v: 120, minimo: R[tipo].breaker, notas: [] });
   balRepartir(b.ilum, balMaxPuntos(b, 'ilum')).forEach((n, k) => de120('ilum', `ilum-${k + 1}`, 'ilum', `Iluminación ${k + 1}`, n, n * R.ilum.w));
   balRepartir(b.tomas, balMaxPuntos(b, 'tomas')).forEach((n, k) => de120('tomas', `tomas-${k + 1}`, 'tomas', `Tomacorrientes ${k + 1}`, n, n * R.tomas.w));
-  Object.entries(BAL_AREAS).forEach(([k, a]) => {
-    const n = b.areas[k] || 0;
-    for (let j = 1; j <= n; j++) de120('area', `${k}-${j}`, 'tomas', `Tomacorriente ${a.nombre}${n > 1 ? ' ' + j : ''}`, 1, R.area.w, a.gfci ? ['Protección GFCI'] : []);
-  });
   b.equipos.forEach(e => cs.push(...balEquipoCircuitos(b, e)));
   return cs;
 }
@@ -297,16 +286,8 @@ function initBalance() {
   const opciones = (id, lista) => { document.getElementById(id).innerHTML = lista.map(([v, t]) => `<option value="${v}">${esc(t)}</option>`).join(''); };
   opciones('bal-caja', [[0, 'Tablero nuevo'], ...BAL_CAJAS.map(n => [n, `Caja de ${n} espacios`])]);
   opciones('bal-vivienda', [['propia', 'No, pongo el mío'], ...Object.entries(BAL_VIVIENDAS).map(([k, x]) => [k, `Sí, vivienda ${x.nombre.toLowerCase()}`])]);
-  document.getElementById('bal-areas').innerHTML = Object.entries(BAL_AREAS).map(([k, a]) => balPasoHTML(k, a)).join('');
   document.getElementById('bal-comunes').innerHTML = BAL_COMUNES.map((c, i) => `<button type="button" class="bal-chip" onclick="balComun(${i})">${esc(c[0])}</button>`).join('');
   balPintarDatos();
-}
-function balPasoHTML(k, a) {
-  return `<div class="bal-paso-fila">
-    <i data-lucide="${a.icono}"></i>
-    <div class="bal-paso-txt"><b>${esc(a.nombre)}</b><small>1.500 W · 20 A${a.gfci ? ' · GFCI' : ''}</small></div>
-    <div class="bal-paso"><button type="button" aria-label="Quitar ${esc(a.nombre)}" onclick="balArea('${k}',-1)">−</button><b id="bal-area-${k}">0</b><button type="button" aria-label="Agregar ${esc(a.nombre)}" onclick="balArea('${k}',1)">+</button></div>
-  </div>`;
 }
 function balPintarDatos() {
   ['nombre', 'cliente', 'ubicacion'].forEach(k => sSet('bal-' + k, bal[k]));
@@ -325,7 +306,6 @@ function balSumar(campo, paso) {
   sSet('bal-' + campo, bal[campo] || '');
   balPintar();
 }
-function balArea(k, paso) { bal.areas[k] = Math.min(20, Math.max(0, bal.areas[k] + paso)); balPintar(); }
 function balCaja(el) { bal.caja = parseInt(el.value, 10); balPintar(); }
 const BAL_RANGO_V = { v120: [90, 140], v240: [180, 280] };
 function balVoltaje(campo, el) {
@@ -368,7 +348,6 @@ function balPintar() {
   const r = balCalc(bal), mIlum = balMaxPuntos(bal, 'ilum'), mTomas = balMaxPuntos(bal, 'tomas');
   const circ = (puntos, max, a) => { const n = Math.ceil(puntos / max); return n ? `${n} ${n === 1 ? 'circuito' : 'circuitos'} de ${a} A` : `Máximo ${max} por circuito`; };
   sTxt('bal-ilum-nota', circ(bal.ilum, mIlum, 16)); sTxt('bal-tomas-nota', circ(bal.tomas, mTomas, 20));
-  Object.keys(BAL_AREAS).forEach(k => sTxt('bal-area-' + k, bal.areas[k]));
 
   const v = { 120: balNum(bal.v120, bal.v120 % 1 ? 1 : 0), 240: balNum(bal.v240, bal.v240 % 1 ? 1 : 0) };
   sTxt('bal-sistema', `${v[120]}/${v[240]} V`);
@@ -414,7 +393,7 @@ function balPintar() {
     return `<div class="bal-eq${_balEditando === e.id ? ' on' : ''}"><div><b>${esc(e.nombre)}</b><small>${esc(balResumenEquipo(e))}</small></div>${balBotones(e.id, e.nombre)}</div>`;
   }).join('');
 
-  document.getElementById('bal-cuadro').innerHTML = hay ? balCajaHTML(r) + balTablaHTML(r) : `<div class="empty"><div class="empty-ico"><i data-lucide="table-properties" style="width:36px;height:36px"></i></div><p>Agrega puntos, áreas o equipos y aquí aparecerá el cuadro de cargas.</p></div>`;
+  document.getElementById('bal-cuadro').innerHTML = hay ? balCajaHTML(r) + balTablaHTML(r) : `<div class="empty"><div class="empty-ico"><i data-lucide="table-properties" style="width:36px;height:36px"></i></div><p>Agrega puntos o equipos y aquí aparecerá el cuadro de cargas.</p></div>`;
   ['bal-btn-imprimir', 'bal-btn-pdf'].forEach(id => { document.getElementById(id).disabled = !hay; });
   balPintarEstado();
   refreshIcons();
@@ -566,8 +545,13 @@ function balLeerProyecto(p) {
     const pct = x => Math.min(100, Math.max(1, parseFloat(x) || 100));
     if (d.fd) { b.fd = { ilum: pct(d.fd.ilum), tomas: pct(d.fd.tomas), esp: pct(d.fd.esp) }; b.vivienda = BAL_VIVIENDAS[d.vivienda] ? d.vivienda : 'propia'; }
     else { const x = pct(d.demanda); b.fd = { ilum: x, tomas: x, esp: x }; b.vivienda = 'propia'; } // guardado con un solo porcentaje
-    Object.keys(b.areas).forEach(k => { b.areas[k] = parseInt(d.areas?.[k], 10) || 0; });
     b.equipos = (d.equipos || []).map((e, i) => ({ id: i + 1, nombre: String(e.nombre || 'Equipo'), valor: parseFloat(e.valor) || 0, unidad: ['W', 'kW', 'A', 'HP'].includes(e.unidad) ? e.unidad : 'W', voltaje: e.voltaje === 240 ? 240 : 120, cantidad: parseInt(e.cantidad, 10) || 1 }));
+    // Proyectos guardados cuando existían los tomacorrientes por área: pasan a la lista de equipos
+    const areas = { cocina: 'Tomacorriente Cocina / mesón', lavado: 'Tomacorriente Lavado / planchado', bano: 'Tomacorriente Baño (GFCI)', exterior: 'Tomacorriente Exterior (GFCI)' };
+    Object.entries(areas).forEach(([k, nombre]) => {
+      const cantidad = parseInt(d.areas?.[k], 10) || 0;
+      if (cantidad > 0) b.equipos.push({ id: b.equipos.length + 1, nombre, valor: 1500, unidad: 'W', voltaje: 120, cantidad });
+    });
   } else {
     cargas.forEach(c => {
       const w = parseFloat(c.potencia) || 0, cantidad = Math.min(500, Math.max(1, Math.round(parseFloat(c.cantidad) || 1)));
