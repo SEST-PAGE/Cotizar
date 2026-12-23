@@ -46,7 +46,7 @@
       el = document.createElement('div');
       el.id = 'sest-sync-toast';
       el.setAttribute('role', 'status');
-      el.style.cssText = 'position:fixed;bottom:64px;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 32px);box-sizing:border-box;background:#1c1c24;color:#fff;padding:10px 18px;border-radius:20px;font-size:13px;font-weight:600;text-align:center;z-index:99999;box-shadow:0 4px 20px rgba(0,0,0,.4);border:1px solid';
+      el.style.cssText = 'position:fixed;bottom:84px;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 32px);box-sizing:border-box;background:#1c1c24;color:#fff;padding:10px 18px;border-radius:20px;font-size:13px;font-weight:600;text-align:center;z-index:99999;box-shadow:0 4px 20px rgba(0,0,0,.4);border:1px solid';
       document.body.appendChild(el);
     }
     clearTimeout(el._t);

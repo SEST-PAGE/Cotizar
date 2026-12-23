@@ -1968,7 +1968,7 @@
   <div id="bal-impresion"></div>
   <div id="pdf-template"></div>
   <div id="toast"></div>
-  <script src="offline-sync.js?v=1.0.0"></script>
+  <script src="offline-sync.js?v=1.0.1"></script>
   <script src="PdfComun.js?v=1.0.0"></script>
   <script src="BalanceCargas.js?v=1.6.2"></script>
   <script src="CalcComun.js?v=1.1.0"></script>
@@ -2122,16 +2122,16 @@
             banner = document.createElement("div");
             banner.id = "sw-offline-banner";
             banner.style.cssText =
-              "position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#c0392b;color:#fff;padding:8px 20px;border-radius:20px;font-size:13px;font-weight:600;z-index:99999;display:flex;align-items:center;gap:8px;box-shadow:0 4px 20px rgba(0,0,0,.4)";
+              "position:fixed;top:calc(12px + env(safe-area-inset-top));right:14px;white-space:nowrap;background:#c0392b;color:#fff;padding:7px 14px;border-radius:20px;font-size:12px;font-weight:600;z-index:99999;display:flex;align-items:center;gap:8px;box-shadow:0 4px 20px rgba(0,0,0,.4)";
             banner.innerHTML =
-              '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="1" y1="1" x2="23" y2="23"/><path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55M5 12.55a10.94 10.94 0 0 1 5.17-2.39M10.71 5.05A16 16 0 0 1 22.56 9M1.42 9a15.91 15.91 0 0 1 4.7-2.88M12 20h.01"/></svg> Sin conexión – trabajando en modo offline';
+              '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="1" y1="1" x2="23" y2="23"/><path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55M5 12.55a10.94 10.94 0 0 1 5.17-2.39M10.71 5.05A16 16 0 0 1 22.56 9M1.42 9a15.91 15.91 0 0 1 4.7-2.88M12 20h.01"/></svg> Sin internet';
             document.body.appendChild(banner);
           }
         } else {
           if (banner) {
             banner.style.background = "#27ae60";
             banner.innerHTML =
-              '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> Conexión restaurada';
+              '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> Conectado';
             setTimeout(() => banner.remove(), 3000);
           }
         }
