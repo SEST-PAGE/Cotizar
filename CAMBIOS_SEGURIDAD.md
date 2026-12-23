@@ -61,6 +61,15 @@
 - Con `compartir_con` vacío, "compartir" significa *con todos los usuarios registrados*. Si el registro es abierto,
   usa `CODIGO_INVITACION` o `REGISTRO_ABIERTO=false`.
 
+## Recuperar contraseña
+
+- **Por correo**: `POST /api/auth/forgot-password` envía un código (vence en 15 min). Necesita `BREVO_API_KEY` y `CORREO_REMITENTE`.
+  En Brevo hay que desactivar el bloqueo de IP para las claves API: las peticiones salen de IP cambiantes de Cloudflare
+  y Brevo lo activa solo después de un tiempo.
+- **Por el administrador principal**: botón "Dar código" en Usuarios (vence en 24 h). Funciona sin servicio de correo.
+- `POST /api/auth/recover-password` cambia la contraseña. Código de 8 dígitos, un solo uso, 5 intentos, guardado como hash;
+  al usarlo se cierran las sesiones abiertas de ese usuario.
+
 ## Desarrollo
 
 ```bash

@@ -149,6 +149,7 @@
     }
 
     @media (max-width: 768px) {
+      body { overflow: hidden auto; } /* en pantallas bajas el formulario se desliza */
       .panel-form { width: 100%; padding: 32px 24px; align-items: center; }
       .form-container { max-width: 400px; margin: 0 auto; }
     }
@@ -295,6 +296,23 @@
     }
     @keyframes spin { to { transform: rotate(360deg); } }
 
+    /* Recuperar contraseña */
+    .enlace {
+      background: none; border: none; padding: 8px 0;
+      font-family: 'Barlow', sans-serif; font-size: .95rem;
+      color: var(--amarillo); cursor: pointer;
+    }
+    .enlace:hover { text-decoration: underline; }
+    .enlace:focus-visible, .btn-primary:focus-visible, .tab:focus-visible { outline: 2px solid var(--amarillo); outline-offset: 3px; }
+    .olvide { display: block; margin: -10px 0 10px auto; }
+    .rec-pie { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0 16px; margin-top: 16px; }
+    .rec-pie .volver { color: var(--texto-dim); }
+    .campo-clave { position: relative; }
+    .campo-clave input { padding-right: 88px; }
+    .campo-clave button { position: absolute; right: 14px; bottom: 6px; color: var(--texto-dim); font-size: .9rem; }
+    #rec-codigo { font-size: 1.4rem; font-weight: 500; letter-spacing: 4px; text-align: center; }
+    #rec-codigo::placeholder { letter-spacing: 4px; }
+
     /* Panel oculto */
     .panel-oculto { display: none; }
     .panel-visible { display: block; }
@@ -374,7 +392,7 @@
         <div class="form-subtitle" id="form-subtitle">Ingresa a tu cuenta para continuar</div>
       </div>
 
-      <div class="tabs">
+      <div class="tabs" id="tabs">
         <button class="tab activo" onclick="mostrarTab('login')">Iniciar sesión</button>
         <button class="tab" onclick="mostrarTab('registro')">Registrarse</button>
       </div>
@@ -392,8 +410,44 @@
           <input type="password" id="login-pass" placeholder="••••••••" autocomplete="current-password"
                  onkeydown="if(event.key==='Enter') doLogin()"/>
         </div>
+        <button type="button" class="enlace olvide" onclick="mostrarRecuperar(1)">¿Olvidaste tu contraseña?</button>
         <button class="btn-primary" id="btn-login" onclick="doLogin()">Ingresar</button>
       </div>
+
+      <!-- RECUPERAR: 1. PEDIR EL CÓDIGO -->
+      <form id="panel-pedir" class="panel-oculto" onsubmit="pedirCodigo(event)" novalidate>
+        <div class="campo">
+          <label for="rec-email">Correo electrónico</label>
+          <input type="email" id="rec-email" placeholder="tu@email.com" autocomplete="email"/>
+        </div>
+        <button class="btn-primary" id="btn-pedir">Enviar código</button>
+        <div class="rec-pie">
+          <button type="button" class="enlace volver" onclick="mostrarTab('login')">← Volver</button>
+          <button type="button" class="enlace" onclick="mostrarRecuperar(2)">Ya tengo un código</button>
+        </div>
+      </form>
+
+      <!-- RECUPERAR: 2. CREAR LA CONTRASEÑA -->
+      <form id="panel-nueva" class="panel-oculto" onsubmit="cambiarClave(event)" novalidate>
+        <div class="campo" id="rec-campo-email2">
+          <label for="rec-email2">Correo electrónico</label>
+          <input type="email" id="rec-email2" placeholder="tu@email.com" autocomplete="username"/>
+        </div>
+        <div class="campo">
+          <label for="rec-codigo">Código de 8 números</label>
+          <input type="text" id="rec-codigo" placeholder="0000 0000" inputmode="numeric" autocomplete="one-time-code" maxlength="9" oninput="formatoCodigo(this)"/>
+        </div>
+        <div class="campo campo-clave">
+          <label for="rec-pass">Contraseña nueva</label>
+          <input type="password" id="rec-pass" placeholder="Mínimo 8 caracteres" autocomplete="new-password"/>
+          <button type="button" class="enlace" onclick="verClave(this)">Mostrar</button>
+        </div>
+        <button class="btn-primary" id="btn-nueva">Cambiar contraseña</button>
+        <div class="rec-pie">
+          <button type="button" class="enlace volver" onclick="mostrarTab('login')">← Volver</button>
+          <button type="button" class="enlace" onclick="mostrarRecuperar(1)">Pedir otro código</button>
+        </div>
+      </form>
 
       <!-- FORMULARIO REGISTRO -->
       <div id="panel-registro" class="panel-oculto">
@@ -433,9 +487,86 @@
       document.querySelectorAll('.tab').forEach((t,i) => {
         t.classList.toggle('activo', (i === 0 && tab === 'login') || (i === 1 && tab === 'registro'));
       });
-      document.getElementById('panel-login').className = tab === 'login' ? 'panel-visible' : 'panel-oculto';
-      document.getElementById('panel-registro').className = tab === 'registro' ? 'panel-visible' : 'panel-oculto';
+      mostrarPanel('panel-' + tab, 'Bienvenido', 'Ingresa a tu cuenta para continuar');
+    }
+
+    function mostrarPanel(id, titulo, subtitulo) {
+      ['panel-login', 'panel-registro', 'panel-pedir', 'panel-nueva'].forEach(p => {
+        document.getElementById(p).className = p === id ? 'panel-visible' : 'panel-oculto';
+      });
+      document.getElementById('tabs').style.display = id === 'panel-login' || id === 'panel-registro' ? '' : 'none';
+      document.getElementById('form-title').textContent = titulo;
+      document.getElementById('form-subtitle').textContent = subtitulo;
       ocultarAlerta();
+    }
+
+    // ── Recuperar contraseña ──
+    const val = id => document.getElementById(id).value.trim();
+
+    function mostrarRecuperar(paso) {
+      const email = val('rec-email') || val('rec-email2') || val('login-email');
+      document.getElementById('rec-email').value = document.getElementById('rec-email2').value = email;
+      if (paso === 1) mostrarPanel('panel-pedir', 'Recupera tu contraseña', 'Escribe el correo de tu cuenta y te enviamos un código');
+      else mostrarPanel('panel-nueva', 'Crea tu contraseña', 'Escribe el código y elige una contraseña nueva');
+      document.getElementById(paso === 1 ? 'rec-email' : email ? 'rec-codigo' : 'rec-email2').focus();
+    }
+
+    function formatoCodigo(el) {
+      const n = el.value.replace(/\D/g, '').slice(0, 8);
+      el.value = n.length > 4 ? n.slice(0, 4) + ' ' + n.slice(4) : n;
+    }
+
+    function verClave(btn) {
+      const el = document.getElementById('rec-pass'), ver = el.type === 'password';
+      el.type = ver ? 'text' : 'password';
+      btn.textContent = ver ? 'Ocultar' : 'Mostrar';
+    }
+
+    async function enviar(ruta, datos, btn, texto) {
+      setLoading(btn, true, texto);
+      try {
+        const res = await fetch(`${API}/api/auth/${ruta}`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(datos)
+        });
+        const data = await res.json();
+        if (res.ok) return data;
+        mostrarAlerta(data.error || 'No se pudo completar. Intenta de nuevo.');
+      } catch {
+        mostrarAlerta('No se pudo conectar al servidor. Verifica tu conexión.');
+      } finally {
+        setLoading(btn, false, texto);
+      }
+      return null;
+    }
+
+    async function pedirCodigo(e) {
+      e.preventDefault();
+      const email = val('rec-email');
+      if (!email) { mostrarAlerta('Escribe tu correo'); return; }
+      ocultarAlerta();
+      document.getElementById('rec-email2').value = email;
+      const r = await enviar('forgot-password', { email }, 'btn-pedir', 'Enviar código');
+      if (!r) return;
+      mostrarRecuperar(2);
+      mostrarAlerta(r.correo
+        ? `Si ${email} tiene una cuenta, le llegará un código en unos minutos. Revisa también el correo no deseado.`
+        : 'Pide tu código al administrador de SEST y escríbelo aquí.', 'exito');
+    }
+
+    async function cambiarClave(e) {
+      e.preventDefault();
+      const email = val('rec-email2'), codigo = val('rec-codigo'), password = document.getElementById('rec-pass').value;
+      if (!email || !codigo || !password) { mostrarAlerta('Completa todos los campos'); return; }
+      if (codigo.replace(/\D/g, '').length !== 8) { mostrarAlerta('El código tiene 8 números'); return; }
+      if (password.length < 8) { mostrarAlerta('La contraseña debe tener al menos 8 caracteres'); return; }
+      ocultarAlerta();
+      if (!await enviar('recover-password', { email, codigo, password }, 'btn-nueva', 'Cambiar contraseña')) return;
+      document.getElementById('rec-codigo').value = document.getElementById('rec-pass').value = '';
+      document.getElementById('login-email').value = email;
+      document.getElementById('login-pass').value = '';
+      mostrarTab('login');
+      mostrarAlerta('Tu contraseña cambió. Ingresa con la nueva.', 'exito');
+      document.getElementById('login-pass').focus();
     }
 
     function mostrarAlerta(msg, tipo = 'error') {

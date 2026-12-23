@@ -6461,6 +6461,10 @@ function ensureSchema(sql) {
         sql`CREATE TABLE IF NOT EXISTS login_attempts (
               id BIGSERIAL PRIMARY KEY, clave VARCHAR(255) NOT NULL, creado_en TIMESTAMPTZ DEFAULT NOW())`,
         sql`CREATE INDEX IF NOT EXISTS idx_login_attempts_clave ON login_attempts(clave, creado_en)`,
+        // Código vigente para recuperar la contraseña (uno por usuario)
+        sql`CREATE TABLE IF NOT EXISTS password_resets (
+              usuario_id INTEGER PRIMARY KEY REFERENCES usuarios(id) ON DELETE CASCADE, codigo_hash TEXT NOT NULL,
+              expira_en TIMESTAMPTZ NOT NULL, intentos INTEGER NOT NULL DEFAULT 0)`,
         // Numeración de cotizaciones sin colisiones
         sql`CREATE SEQUENCE IF NOT EXISTS cotizacion_seq`
       ];
@@ -6513,6 +6517,16 @@ async function getUser(request, env) {
     return null;
   }
 }
+var PBKDF2_ITERATIONS = 1e5;
+var hex = (buf) => Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+async function derive(password, salt) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+  return hex(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: PBKDF2_ITERATIONS }, key, 256));
+}
+async function hashPassword(password) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  return `pbkdf2:${hex(salt)}:${await derive(password, salt)}`;
+}
 var DUMMY_HASH = `pbkdf2:${"00".repeat(16)}:${"00".repeat(32)}`;
 function text(v2, max, label = "Campo") {
   if (v2 == null) return "";
@@ -6562,6 +6576,18 @@ async function parseBody(request) {
   }
 }
 
+// src/api/_lib/recuperar.js
+async function crearCodigo(sql, usuarioId, minutos) {
+  const codigo = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1e8).padStart(8, "0");
+  const hash = await hashPassword(codigo);
+  await sql`
+    INSERT INTO password_resets(usuario_id, codigo_hash, expira_en, intentos)
+    VALUES(${usuarioId}, ${hash}, NOW() + make_interval(mins => ${minutos}::int), 0)
+    ON CONFLICT (usuario_id) DO UPDATE
+      SET codigo_hash=EXCLUDED.codigo_hash, expira_en=EXCLUDED.expira_en, intentos=0`;
+  return codigo;
+}
+
 // src/api/users/index.js
 async function onRequest({ request, env }) {
   if (request.method === "OPTIONS") return cors204();
@@ -6598,6 +6624,16 @@ async function onRequest({ request, env }) {
                COALESCE(modulos_config,'{"notas":true,"calculadora":true,"cotizaciones":true}'::jsonb) AS modulos_config
         FROM usuarios ORDER BY creado_en ASC`;
       return json(rows);
+    }
+    if (request.method === "POST") {
+      if (!isPrincipalAdmin) return json({ error: "Solo el administrador puede generar c\xF3digos" }, 403);
+      const targetId = toInt(id);
+      if (!targetId) return json({ error: "ID requerido" }, 400);
+      if (targetId === user.id) return json({ error: 'El c\xF3digo es para otros usuarios. Para tu cuenta usa "\xBFOlvidaste tu contrase\xF1a?"' }, 400);
+      const [u] = await sql`SELECT id, nombre, email FROM usuarios WHERE id=${targetId} AND activo=true`;
+      if (!u) return json({ error: "Usuario no encontrado" }, 404);
+      const horas = 24;
+      return json({ nombre: u.nombre, email: u.email, horas, codigo: await crearCodigo(sql, u.id, horas * 60) }, 201);
     }
     if (request.method === "PUT") {
       const targetId = toInt(id);

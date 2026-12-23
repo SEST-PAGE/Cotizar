@@ -212,6 +212,14 @@ body{
 }
 .btn-out{display:none}
 
+/* Código para recuperar la contraseña */
+.cod-clave{display:flex;flex-direction:column;gap:2px;font-size:14px;color:var(--t2)}
+.cod-clave strong{font-size:16px;color:var(--t1)}
+.cod-clave span{overflow-wrap:anywhere}
+.cod-clave p{margin-top:14px;line-height:1.55}
+.cod-clave output{display:block;margin-top:16px;padding:18px;border-radius:14px;background:var(--acc-d);color:var(--acc);font-size:30px;font-weight:700;letter-spacing:3px;text-align:center;font-variant-numeric:tabular-nums;user-select:all}
+.usu-cod{white-space:nowrap}
+
 /* Hamburger */
 .hamburger{
   display:none;align-items:center;justify-content:center;
@@ -2093,7 +2101,7 @@ h3 + .bal-paso-fila{border-top:0;padding-top:0}
 @media(min-width:769px) and (max-width:1200px){
   #tbl-mats :is(.mt-cat,.mt-uni,th:nth-child(3),th:nth-child(4)){display:none}
   #tbl-cots :is(.tc-sub,th:nth-child(3)){display:none}
-  #tbl-usuarios :is(th,td):nth-child(5){display:none}
+  #tbl-usuarios :is(th,td):is(:nth-child(5),:nth-child(6)){display:none}
   #tbl-clis :is(th,td):nth-child(3){display:none}
 }
 @media(min-width:769px) and (max-width:1100px){
@@ -2119,4 +2127,19 @@ h3 + .bal-paso-fila{border-top:0;padding-top:0}
 @media(min-width:769px) and (max-width:900px){
   #tbl-cots .tc-acc .btn-info{display:none} /* el PDF también está dentro de Ver */
   #notas-vis-count{display:none}
+}
+/* Usuarios: con la columna Contraseña hay menos espacio */
+@media(min-width:769px) and (max-width:1440px){
+  #tbl-usuarios :is(th,td):nth-child(5){display:none}
+  #tbl-usuarios td.tc-sub{max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+}
+@media(min-width:769px) and (max-width:1100px){
+  #tbl-usuarios td.tc-sub{max-width:140px}
+  .usu-cod{font-size:0;gap:0}
+}
+@media(min-width:1201px) and (max-width:1250px){
+  #tbl-usuarios :is(th,td):nth-child(6){display:none}
+}
+@media(min-width:769px) and (max-width:860px){
+  #tbl-usuarios :is(th,td):nth-child(3){display:none}
 }

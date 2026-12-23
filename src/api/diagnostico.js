@@ -1,4 +1,5 @@
 import { getDb, getUser, json, cors204, fail } from './_lib/helpers.js';
+import { correoConfigurado } from './_lib/recuperar.js';
 
 // Solo administradores autenticados. No expone secretos ni hashes.
 export async function onRequest({ request, env }) {
@@ -12,6 +13,7 @@ export async function onRequest({ request, env }) {
       DATABASE_URL: !!env.DATABASE_URL,
       JWT_SECRET: !!env.JWT_SECRET && env.JWT_SECRET.length >= 32,
       ADMIN_SECRET: !!env.ADMIN_SECRET && env.ADMIN_SECRET.length >= 16,
+      CORREO: correoConfigurado(env),
       db_conexion: false,
       usuarios_en_db: null,
     };

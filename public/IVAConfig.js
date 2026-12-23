@@ -1766,10 +1766,10 @@ async function cargarUsuarios(){
   if(isErr(r)){el.innerHTML=`<div class="empty"><p>${r.msg}</p></div>`;return;}
   usuarios=r;
   const isPrincipalAdmin=usuario?.rol==='admin';
-  el.innerHTML=`${contadorHTML(usuarios.length,'usuario','usuarios')}<table class="tc tc-usu"><thead><tr><th>Nombre</th><th>Email</th><th>Rol / Nivel</th><th>Acceso Admin</th><th>Compartir datos</th><th>Estado</th></tr></thead>
+  el.innerHTML=`${contadorHTML(usuarios.length,'usuario','usuarios')}<table class="tc tc-usu"><thead><tr><th>Nombre</th><th>Email</th><th>Rol / Nivel</th><th>Acceso Admin</th><th>Compartir datos</th><th>Estado</th>${isPrincipalAdmin?'<th>Contraseña</th>':''}</tr></thead>
   <tbody>${usuarios.map(u=>`<tr>
     <td class="tc-tit" style="font-weight:600"><span class="tc-av">${inicial(u.nombre)}</span>${esc(u.nombre)}</td>
-    <td class="tc-sub" style="color:var(--t3);font-size:13px">${esc(u.email)}</td>
+    <td class="tc-sub" style="color:var(--t3);font-size:13px" title="${esc(u.email)}">${esc(u.email)}</td>
     <td class="tc-dato" data-l="Rol">${rolIconHTML(u)}</td>
     <td class="tc-dato${u.rol==='admin'?' tc-no':''}" data-l="Acceso admin">${u.rol!=='admin'?`<div style="display:flex;align-items:center;gap:8px">
       ${isPrincipalAdmin?`<div class="tg" onclick="togglePermisoAdmin(${u.id},${u.permisos==='admin'?'false':'true'})"
@@ -1794,7 +1794,37 @@ async function cargarUsuarios(){
         return '<div style="display:flex;align-items:center;gap:7px"><span style="position:relative;display:inline-flex;width:10px;height:10px">'+pulse+'<span style="position:relative;display:inline-block;width:10px;height:10px;border-radius:50%;background:'+color+'"></span></span><span style="font-size:12px;font-weight:600;color:'+labelColor+'">'+label+'</span></div>';
       })()}
     </td>
+    ${isPrincipalAdmin?`<td class="tc-dato" data-l="Contraseña">${u.id===usuario.id?'<span>Es tu cuenta</span>':`<button type="button" class="btn btn-ghost btn-sm usu-cod" title="Dar código" aria-label="Dar código" onclick="abrirCodigoClave(${u.id})"><i data-lucide="key-round"></i> Dar código</button>`}</td>`:''}
   </tr>`).join('')}</tbody></table>`;
+  refreshIcons();
+}
+// Código para que un usuario que olvidó su contraseña cree otra
+let _codigoClave=null;
+function abrirCodigoClave(id){
+  const u=usuarios.find(x=>x.id===id);if(!u)return;
+  _codigoClave={id};
+  sTxt('cod-nombre',u.nombre);sTxt('cod-email',u.email);sTxt('cod-numero','');
+  document.getElementById('cod-antes').hidden=false;document.getElementById('cod-listo').hidden=true;
+  const b=document.getElementById('btn-cod');b.innerHTML='Generar código';b.disabled=false;
+  openModal('m-codigo');
+}
+async function accionCodigoClave(){
+  const b=document.getElementById('btn-cod');
+  if(_codigoClave.codigo){
+    const c=_codigoClave.codigo;
+    const msg=`Hola, para crear tu contraseña nueva del Cotizador SEST:\n1. Entra a https://cotizador-sest.pages.dev\n2. Toca "¿Olvidaste tu contraseña?" y luego "Ya tengo un código"\n3. Escribe tu correo ${_codigoClave.email} y este código: ${c}\n\nVence en ${_codigoClave.horas} horas y sirve una sola vez.`;
+    try{await navigator.clipboard.writeText(msg);toast('Mensaje copiado');}catch{toast('No se pudo copiar. Anota el código','err');}
+    return;
+  }
+  b.disabled=true;b.textContent='Generando…';
+  const abierto=_codigoClave,r=await api('users?id='+abierto.id,{method:'POST'});
+  if(abierto!==_codigoClave)return;
+  b.disabled=false;
+  if(isErr(r)){b.textContent='Generar código';toast(r?.msg||'No se pudo generar','err');return;}
+  Object.assign(_codigoClave,r,{codigo:r.codigo.slice(0,4)+' '+r.codigo.slice(4)});
+  sTxt('cod-numero',_codigoClave.codigo);sTxt('cod-horas',r.horas);
+  document.getElementById('cod-antes').hidden=true;document.getElementById('cod-listo').hidden=false;
+  b.textContent='Copiar mensaje para enviar';
 }
 async function togglePermisoAdmin(userId,darPermiso){
   if(usuario?.rol!=='admin'){toast('Solo el administrador principal puede cambiar permisos','err');return;}

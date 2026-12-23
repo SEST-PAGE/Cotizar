@@ -6461,6 +6461,10 @@ function ensureSchema(sql) {
         sql`CREATE TABLE IF NOT EXISTS login_attempts (
               id BIGSERIAL PRIMARY KEY, clave VARCHAR(255) NOT NULL, creado_en TIMESTAMPTZ DEFAULT NOW())`,
         sql`CREATE INDEX IF NOT EXISTS idx_login_attempts_clave ON login_attempts(clave, creado_en)`,
+        // Código vigente para recuperar la contraseña (uno por usuario)
+        sql`CREATE TABLE IF NOT EXISTS password_resets (
+              usuario_id INTEGER PRIMARY KEY REFERENCES usuarios(id) ON DELETE CASCADE, codigo_hash TEXT NOT NULL,
+              expira_en TIMESTAMPTZ NOT NULL, intentos INTEGER NOT NULL DEFAULT 0)`,
         // Numeración de cotizaciones sin colisiones
         sql`CREATE SEQUENCE IF NOT EXISTS cotizacion_seq`
       ];
@@ -6536,6 +6540,9 @@ function fail(tag2, err) {
   return json({ error: "Error interno del servidor" }, 500);
 }
 
+// src/api/_lib/recuperar.js
+var correoConfigurado = (env) => !!(env.BREVO_API_KEY && env.CORREO_REMITENTE);
+
 // src/api/diagnostico.js
 async function onRequest({ request, env }) {
   if (request.method === "OPTIONS") return cors204();
@@ -6547,6 +6554,7 @@ async function onRequest({ request, env }) {
       DATABASE_URL: !!env.DATABASE_URL,
       JWT_SECRET: !!env.JWT_SECRET && env.JWT_SECRET.length >= 32,
       ADMIN_SECRET: !!env.ADMIN_SECRET && env.ADMIN_SECRET.length >= 16,
+      CORREO: correoConfigurado(env),
       db_conexion: false,
       usuarios_en_db: null
     };

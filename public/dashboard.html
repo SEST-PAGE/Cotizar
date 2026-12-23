@@ -13,7 +13,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600;9..40,700&family=DM+Mono:wght@400;500&display=swap"
     rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=1.2.3" />
+  <link rel="stylesheet" href="style.css?v=1.2.4" />
   <script src="/vendor/lucide-0.460.0.min.js"></script>
   <script src="/vendor/html2pdf-0.10.1.bundle.min.js"></script>
   <script src="/vendor/jspdf-2.5.1.umd.min.js"></script>
@@ -1814,6 +1814,27 @@
     </div>
   </div>
   <!-- MODAL CATEGORÍA -->
+  <!-- Código para recuperar la contraseña de un usuario -->
+  <div class="modal-bg" id="m-codigo">
+    <div class="modal" style="max-width:440px">
+      <div class="modal-hd">
+        <div class="modal-title">Recuperar contraseña</div>
+        <button type="button" class="modal-x" onclick="closeModal('m-codigo')" aria-label="Cerrar"><i data-lucide="x"></i></button>
+      </div>
+      <div class="modal-body cod-clave">
+        <strong id="cod-nombre"></strong><span id="cod-email"></span>
+        <p id="cod-antes">Genera un código y envíaselo a esta persona. Con él podrá crear una contraseña nueva. Asegúrate de que sea quien dice ser.</p>
+        <div id="cod-listo" hidden>
+          <output id="cod-numero"></output>
+          <p>Vence en <span id="cod-horas"></span> horas y sirve una sola vez. Al cerrar esta ventana ya no podrás verlo, pero puedes generar otro.</p>
+        </div>
+      </div>
+      <div class="modal-ft">
+        <button type="button" class="btn btn-ghost" onclick="closeModal('m-codigo')">Cerrar</button>
+        <button type="button" class="btn btn-acc" id="btn-cod" onclick="accionCodigoClave()">Generar código</button>
+      </div>
+    </div>
+  </div>
   <div class="modal-bg" id="m-cat">
     <div class="modal">
       <div class="modal-hd">
@@ -1953,7 +1974,7 @@
   <script src="Cables.js?v=1.1.0"></script>
   <script src="Protecciones.js?v=1.0.0"></script>
   <script src="Tuberias.js?v=1.0.0"></script>
-  <script src="IVAConfig.js?v=1.1.28"></script>
+  <script src="IVAConfig.js?v=1.1.29"></script>
   <!-- MODAL: Cálculos guardados de cables, protecciones y tuberías -->
   <div class="modal-bg" id="m-calc">
     <div class="modal">

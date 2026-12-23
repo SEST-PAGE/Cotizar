@@ -1,4 +1,5 @@
 import { getDb, getUser, json, cors204, parseBody, fail, text, isEmail, toInt, HttpError } from '../_lib/helpers.js';
+import { crearCodigo } from '../_lib/recuperar.js';
 
 export async function onRequest({ request, env }) {
   if (request.method === 'OPTIONS') return cors204();
@@ -40,6 +41,18 @@ export async function onRequest({ request, env }) {
                COALESCE(modulos_config,'{"notas":true,"calculadora":true,"cotizaciones":true}'::jsonb) AS modulos_config
         FROM usuarios ORDER BY creado_en ASC`;
       return json(rows);
+    }
+
+    // ── Código para que otro usuario recupere su contraseña (solo admin principal) ──
+    if (request.method === 'POST') {
+      if (!isPrincipalAdmin) return json({ error: 'Solo el administrador puede generar códigos' }, 403);
+      const targetId = toInt(id);
+      if (!targetId) return json({ error: 'ID requerido' }, 400);
+      if (targetId === user.id) return json({ error: 'El código es para otros usuarios. Para tu cuenta usa "¿Olvidaste tu contraseña?"' }, 400);
+      const [u] = await sql`SELECT id, nombre, email FROM usuarios WHERE id=${targetId} AND activo=true`;
+      if (!u) return json({ error: 'Usuario no encontrado' }, 404);
+      const horas = 24;
+      return json({ nombre: u.nombre, email: u.email, horas, codigo: await crearCodigo(sql, u.id, horas * 60) }, 201);
     }
 
     if (request.method === 'PUT') {
