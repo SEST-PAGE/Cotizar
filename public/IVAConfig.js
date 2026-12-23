@@ -235,6 +235,7 @@ function ir(sec){
   if(pageTitle)pageTitle.style.display=sec==='notas'?'none':'';
   const tit={inicio:'Inicio',notas:'Notas',cotizaciones:'Mis Cotizaciones','nueva-cot':'Nueva Cotizaci\u00f3n',materiales:'Cat\u00e1logo de Materiales',calculadora:'Calculadora El\u00e9ctrica NEC',clientes:'Mis Clientes',categorias:'Categor\u00edas',usuarios:'Gesti\u00f3n de Usuarios',equipo:'Datos del Equipo'};
   document.getElementById('page-title').textContent=tit[sec]||sec;
+  if(sec==='cotizaciones'&&window.innerWidth>768)sSet('bq',''); // la lista se abre completa
   closeSidebar();
   // El cambio de pesta\u00f1a (arriba) ya se ve al instante. El contenido
   // pesado de cada secci\u00f3n (listas largas, tablas) se difiere un
@@ -243,6 +244,7 @@ function ir(sec){
     if(sec==='materiales')filtrarMats();
     if(sec==='calculadora')initCalculadora();
     if(sec==='clientes')renderClis(clis);
+    if(sec==='inicio')pintarSaludo();
     if(sec==='cotizaciones')renderCots(cots);
     if(sec==='categorias')renderCatsAdmin();
     if(sec==='usuarios')cargarUsuarios();
@@ -319,10 +321,28 @@ function actualizarContadores(){
   sTxt('s-aprobada2',apro);
   sTxt('s-rechazada',cots.filter(c=>c.estado==='rechazada').length);
   sTxt('s-facturada',cots.filter(c=>c.estado==='facturada').length);
+  const barra=document.getElementById('ini-barra');
+  if(barra)barra.innerHTML=['borrador','enviada','aprobada','rechazada','facturada'].map(e=>{
+    const n=cots.filter(c=>c.estado===e).length;
+    return n?`<i class="ini-seg-${e}" style="flex-grow:${n}"></i>`:'';
+  }).join('');
+}
+// Saludo de Inicio (solo se ve en web)
+function pintarSaludo(){
+  const h=new Date().getHours(),nombre=String(usuario?.nombre||'').trim().split(' ')[0];
+  sTxt('ini-saludo',`${h<12?'Buenos días':h<19?'Buenas tardes':'Buenas noches'}${nombre?', '+nombre:''}`);
+  const f=new Date().toLocaleDateString('es-EC',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  sTxt('ini-fecha',f.charAt(0).toUpperCase()+f.slice(1));
+}
+// En web, tocar un estado en Inicio abre Cotizaciones ya filtrada por ese estado
+function verPorEstado(estado){
+  if(window.innerWidth<=768)return;
+  ir('cotizaciones');sSet('bq',estado);
+  requestAnimationFrame(filtrarCots);
 }
 function renderRecientes(){
   const el=document.getElementById('tbl-recientes'),top=cots.slice(0,8);
-  if(!top.length){el.innerHTML='<div class="empty"><div class="empty-ico" style="display:flex;justify-content:center;color:var(--t3)"><i data-lucide="file-text" style="width:36px;height:36px"></i></div><p>Sin cotizaciones a\u00fan</p></div>';refreshIcons();return;}
+  if(!top.length){el.innerHTML='<div class="empty"><div class="empty-ico" style="display:flex;justify-content:center;color:var(--t3)"><i data-lucide="file-text" style="width:36px;height:36px"></i></div><p>Sin cotizaciones a\u00fan</p><div class="ini-vacio solo-web"><span>Cuando guardes una, la ver\u00e1s aqu\u00ed con su estado y su total.</span><button type="button" class="btn btn-primary" onclick="abrirNuevaCot()"><i data-lucide="plus"></i> Crear la primera</button></div></div>';refreshIcons();return;}
   el.innerHTML=tablaCotsHTML(top,false);refreshIcons();
 }
 function filtrarCots(){const q=sGet('bq');renderCots(q?cots.filter(c=>match(`${c.numero} ${c.titulo||''} ${c.cliente_nombre||''} ${c.estado}`,q)):cots);}
@@ -333,14 +353,14 @@ function renderCots(lista){
 }
 // Total de la lista, visible solo en el celular
 function contadorHTML(n,uno,varios){return`<div class="mt-n">${n} ${n===1?uno:varios}</div>`;}
-// En el celular, tocar una de las últimas cotizaciones la abre
-function verReciente(e,id){if(window.innerWidth<=768&&!e.target.closest('select'))verCot(id);}
+// Tocar una de las últimas cotizaciones la abre
+function verReciente(e,id){if(!e.target.closest('select'))verCot(id);}
 function tablaCotsHTML(lista,acc){
   return`${acc?contadorHTML(lista.length,'cotización','cotizaciones'):''}<table class="tc tc-cot"><thead><tr><th>N\u00famero</th><th>Cliente</th><th>T\u00edtulo</th><th>Estado</th><th>Total</th><th>Fecha</th>${acc?'<th></th>':''}</tr></thead><tbody>${lista.map(c=>`
   <tr${acc?'':` onclick="verReciente(event,${c.id})"`}>
     <td class="tc-cod"><span style="font-family:'DM Mono',monospace;font-size:12px;color:var(--acc)">${esc(c.numero)}</span></td>
     <td class="tc-tit"><div style="font-weight:500">${esc(c.cliente_nombre||'\u2014')}</div>${c.cliente_empresa?`<div style="font-size:11px;color:var(--t3)">${esc(c.cliente_empresa)}</div>`:''}</td>
-    <td class="tc-sub">${esc(c.titulo||'\u2014')}</td>
+    <td class="tc-sub"><span>${esc(c.titulo||'\u2014')}</span></td>
     <td class="tc-est"><select class="est est-${esc(c.estado)}" aria-label="Estado" style="background:transparent;border:none;cursor:pointer;font-size:11px;font-weight:600;text-transform:uppercase;color:var(--t2)" onchange="this.className='est est-'+this.value;cambiarEstado(${c.id},this.value)">
       ${['borrador','enviada','aprobada','rechazada','facturada'].map(e=>`<option value="${e}"${e===c.estado?' selected':''}>${e}</option>`).join('')}
     </select></td>
@@ -570,7 +590,7 @@ function limpiarCot(mostrarAviso){
   const eyebrow=document.querySelector('.nc-eyebrow');
   const title=document.querySelector('.nc-title');
   if(eyebrow)eyebrow.textContent='Crear cotizaci\u00f3n';
-  if(title)title.innerHTML=`<i data-lucide="banknote" style="width:26px;height:26px;stroke-width:2;color:var(--acc)"></i> NUEVA COTIZACI\u00d3N`;
+  if(title)title.innerHTML=`<i data-lucide="banknote" style="width:26px;height:26px;stroke-width:2;color:var(--acc)"></i> Nueva cotizaci\u00f3n`;
   renderItems();renderAdic();calcTotals();
   if(mostrarAviso)toast('Cotizaci\u00f3n limpiada: se quitaron \u00edtems, datos del cliente y totales.','info');
   refreshIcons();
@@ -648,8 +668,10 @@ function renderBarraCot(){
 }
 function renderItems(){
   const cont=document.getElementById('nc-items-list');if(!cont)return;
+  const tabN=document.getElementById('nc-tab-n');
+  if(tabN){tabN.hidden=!cotItems.length;tabN.textContent=cotItems.length;}
   if(!cotItems.length){
-    cont.innerHTML=`<div style="text-align:center;padding:20px;color:var(--t3);font-size:13px;background:var(--s2);border-radius:8px;border:1px dashed var(--bd2)">
+    cont.innerHTML=`<div class="nc-vacio" style="text-align:center;padding:20px;color:var(--t3);font-size:13px;background:var(--s2);border-radius:8px;border:1px dashed var(--bd2)">
       <div style="display:flex;justify-content:center;margin-bottom:8px;color:var(--t3)"><i data-lucide="shopping-cart" style="width:28px;height:28px"></i></div>
       Sin materiales \u2014 ve a <strong style="color:var(--acc);cursor:pointer" onclick="irSubTab('base-mat')">Base de Materiales</strong> y presiona <strong>+ Agregar</strong>
     </div>`;refreshIcons();return;
@@ -662,7 +684,7 @@ function filaItemHTML(lista,it,i){
   const adic=lista==='cotAdic',fila=`'${lista}',${i}`;
   return`
     <div class="${adic?'adic-row':'item-row'}">
-      <input class="item-inp item-desc" value="${esc(it.descripcion)}" placeholder="${adic?'Material o servicio adicional':'Descripción'}" aria-label="Descripción" onchange="${lista}[${i}].descripcion=this.value"/>
+      <input class="item-inp item-desc" value="${esc(it.descripcion)}" placeholder="${adic?'Material o servicio adicional':'Descripción'}" aria-label="Descripción" title="${esc(it.descripcion)}" onchange="${lista}[${i}].descripcion=this.value;this.title=this.value"/>
       <div class="if"><span class="if-l">Cantidad</span><div class="if-c">
         <button type="button" class="if-paso" aria-label="Quitar uno" onclick="pasoCantidad(${fila},-1,this)">−</button>
         <input class="item-inp num-plain item-cant" type="number" inputmode="numeric" value="${it.cantidad}" min="1" step="1" placeholder="Cant." aria-label="Cantidad" onchange="cambiarItem(${fila},'cantidad',this)"/>
@@ -1831,6 +1853,7 @@ function toast(msg,tipo='ok'){
 }
 // ─── PERFIL / USER DROPDOWN ────────────────────────────────────
 function _actualizarUiUsuario(){
+  pintarSaludo();
   const nombre=usuario?.nombre||'';
   const apellido=usuario?.apellido||'';
   const nombreCompleto=apellido?`${nombre} ${apellido}`:nombre;
