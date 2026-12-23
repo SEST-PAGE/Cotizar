@@ -183,6 +183,15 @@ function toggleCollapse(){
   if(main)main.classList.toggle('sb-collapsed',collapsed);
   try{localStorage.setItem('sb_collapsed',collapsed?'1':'0');}catch(e){}
 }
+// Con el menú contraído, el nombre de cada opción sale al lado
+document.getElementById('sidebar').addEventListener('mouseover',e=>{
+  const op=e.target.closest('[data-tip]'),tip=document.getElementById('nav-tip'),sb=document.getElementById('sidebar');
+  tip.classList.toggle('ver',!!op&&sb.classList.contains('collapsed'));
+  if(!op)return;
+  const r=op.getBoundingClientRect();
+  tip.textContent=op.dataset.tip;tip.style.left=(sb.getBoundingClientRect().right+8)+'px';tip.style.top=(r.top+r.height/2)+'px';
+});
+document.getElementById('sidebar').addEventListener('mouseleave',()=>document.getElementById('nav-tip').classList.remove('ver'));
 // restore collapse state
 (function(){try{if(localStorage.getItem('sb_collapsed')==='1'){document.getElementById('sidebar').classList.add('collapsed');const m=document.getElementById('main-content');if(m)m.classList.add('sb-collapsed');}}catch(e){}})();
 
