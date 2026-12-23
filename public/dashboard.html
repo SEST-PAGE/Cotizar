@@ -13,7 +13,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600;9..40,700&family=DM+Mono:wght@400;500&display=swap"
     rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=1.1.6" />
+  <link rel="stylesheet" href="style.css?v=1.1.7" />
   <script src="/vendor/lucide-0.460.0.min.js"></script>
   <script src="/vendor/html2pdf-0.10.1.bundle.min.js"></script>
   <script src="/vendor/jspdf-2.5.1.umd.min.js"></script>
@@ -837,9 +837,9 @@
               <p>Cable, breaker y tierra para un circuito · NEC-SB-IE · <span id="cab-estado">Cálculo nuevo</span></p>
             </div>
             <div class="bal-cab-btns">
-              <button type="button" class="btn btn-ghost" onclick="cabNuevo()"><i data-lucide="file-plus"></i> Nuevo</button>
-              <button type="button" class="btn btn-ghost" onclick="cabAbrirLista()"><i data-lucide="folder-open"></i> Mis cálculos</button>
-              <button type="button" class="btn btn-primary" onclick="cabGuardar()"><i data-lucide="save"></i> Guardar</button>
+              <button type="button" class="btn btn-ghost" onclick="cabG.nuevo()"><i data-lucide="file-plus"></i> Nuevo</button>
+              <button type="button" class="btn btn-ghost" onclick="cabG.lista()"><i data-lucide="folder-open"></i> Mis cálculos</button>
+              <button type="button" class="btn btn-primary" onclick="cabG.guardar()"><i data-lucide="save"></i> Guardar</button>
             </div>
           </div>
           <div class="bal-mini" id="cab-mini" aria-hidden="true"></div>
@@ -985,438 +985,125 @@
           </section>
         </div>
 
-        <!-- ══════════ TAB 3: PROTECCIONES ══════════ -->
+        <!-- ══════════ TAB 3: PROTECCIONES (Protecciones.js) ══════════ -->
         <div id="calctab-cortocircuito" data-calctab="cortocircuito" style="display: none">
-          <!-- Panel principal -->
-          <div class="calc-panel">
-            <div class="calc-panel-head">
-              <div class="calc-panel-icon" style="background: rgba(239, 68, 68, 0.12); color: var(--err)">
-                <i data-lucide="shield-alert"></i>
-              </div>
-              <div>
-                <div class="calc-panel-title">
-                  Dimensionamiento de Protecciones
-                </div>
-                <div class="calc-panel-sub">
-                  Breakers termomagnéticos · Fusibles · Poder de ruptura
-                </div>
-              </div>
-              <span class="calc-panel-norm">NEC Art. 240 / 430</span>
-              <div style="display: flex; gap: 6px; margin-left: auto">
-                <button type="button" class="btn btn-ghost btn-sm" onclick="abrirHistorialProtecciones()"
-                  title="Ver protecciones guardadas">
-                  <i data-lucide="folder-open" style="width: 14px; height: 14px"></i>
-                  Mis cálculos
-                </button>
-                <button type="button" class="btn btn-info btn-sm" onclick="exportarPDFProteccion()" id="btn-pdf-prot">
-                  <i data-lucide="file-down" style="width: 14px; height: 14px"></i>
-                  PDF
-                </button>
-                <button type="button" class="btn btn-ok btn-sm" onclick="abrirGuardarProteccion()" id="btn-save-prot">
-                  <i data-lucide="save" style="width: 14px; height: 14px"></i>
-                  Guardar
-                </button>
-              </div>
+          <div class="bal-cab">
+            <div>
+              <h2>Protecciones</h2>
+              <p>Breaker, fusible y cortocircuito · NEC-SB-IE · <span id="pro-estado">Cálculo nuevo</span></p>
             </div>
-            <div class="calc-panel-body">
-              <!-- Grupo 1: Carga -->
-              <div class="pf-sep">
-                <div class="pf-sep-line"></div>
-                <span class="pf-sep-txt"><i data-lucide="zap" style="
-                        width: 10px;
-                        height: 10px;
-                        display: inline;
-                        vertical-align: middle;
-                        margin-right: 3px;
-                      "></i>
-                  Datos de la carga</span>
-                <div class="pf-sep-line"></div>
-              </div>
-              <div class="pf-grid pf-grid-3" style="margin-bottom: 18px">
-                <div class="pf-wrap">
-                  <label class="pf-label"><i data-lucide="gauge"></i> Corriente de carga
-                    <span class="pf-norm">Ic</span></label>
-                  <div class="pf-inp-wrap">
-                    <span class="pf-inp-icon"><i data-lucide="activity"></i></span>
-                    <input class="pf-inp has-unit" id="pr-Ic" type="number" min="0" step="0.1" value="20"
-                      oninput="calcProtecciones()" placeholder="0.00" />
-                    <span class="pf-inp-unit">A</span>
-                  </div>
-                </div>
-
-                <div class="pf-wrap">
-                  <label class="pf-label"><i data-lucide="settings-2"></i> Tipo de carga</label>
-                  <div class="pf-inp-wrap is-select has-icon">
-                    <span class="pf-inp-icon"><i data-lucide="cpu"></i></span>
-                    <select class="pf-inp" id="pr-tipo" onchange="calcProtecciones()">
-                      <option value="gral">
-                        General (resistiva / iluminación)
-                      </option>
-                      <option value="motor">Motor AC — NEC 430.52</option>
-                      <option value="transformador">
-                        Transformador — NEC 450.3
-                      </option>
-                      <option value="condensador">
-                        Banco de condensadores
-                      </option>
-                    </select>
-                  </div>
-                </div>
-
-                <div class="pf-wrap">
-                  <label class="pf-label"><i data-lucide="hash"></i> Sistema de fases</label>
-                  <div class="pf-radio-group" style="height: 42px">
-                    <button type="button" class="pf-radio-btn on" onclick="
-                          document.getElementById('pr-fases').value = 1;
-                          calcProtecciones();
-                          this.parentElement
-                            .querySelectorAll('.pf-radio-btn')
-                            .forEach((b) => b.classList.remove('on'));
-                          this.classList.add('on');
-                        ">
-                      <i data-lucide="plug"></i> Monofásico
-                    </button>
-                    <button type="button" class="pf-radio-btn" onclick="
-                          document.getElementById('pr-fases').value = 3;
-                          calcProtecciones();
-                          this.parentElement
-                            .querySelectorAll('.pf-radio-btn')
-                            .forEach((b) => b.classList.remove('on'));
-                          this.classList.add('on');
-                        ">
-                      <i data-lucide="activity"></i> Trifásico
-                    </button>
-                    <input type="hidden" id="pr-fases" value="1" />
-                  </div>
-                </div>
-              </div>
-
-              <!-- Grupo 2: Sistema -->
-              <div class="pf-sep">
-                <div class="pf-sep-line"></div>
-                <span class="pf-sep-txt"><i data-lucide="settings" style="
-                        width: 10px;
-                        height: 10px;
-                        display: inline;
-                        vertical-align: middle;
-                        margin-right: 3px;
-                      "></i>
-                  Parámetros del sistema</span>
-                <div class="pf-sep-line"></div>
-              </div>
-              <div class="pf-grid pf-grid-3">
-                <div class="pf-wrap">
-                  <label class="pf-label"><i data-lucide="zap"></i> Tensión del sistema
-                    <span class="pf-norm">V nominal</span></label>
-                  <div class="pf-inp-wrap is-select has-icon">
-                    <span class="pf-inp-icon"><i data-lucide="radio"></i></span>
-                    <select class="pf-inp" id="pr-v" onchange="calcProtecciones()">
-                      <option value="120">120 V — L–N Ecuador</option>
-                      <option value="220" selected>
-                        220 V — L–L / Industrial
-                      </option>
-                      <option value="240">240 V — L1–L2</option>
-                      <option value="380">380 V — Trifásico</option>
-                      <option value="440">440 V — Industrial</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div class="pf-wrap">
-                  <label class="pf-label"><i data-lucide="database"></i> Potencia transformador
-                    <span class="pf-norm">kVA red</span></label>
-                  <div class="pf-inp-wrap">
-                    <span class="pf-inp-icon"><i data-lucide="box"></i></span>
-                    <input class="pf-inp has-unit" id="pr-kva-cc" type="number" min="0" step="1" value="150"
-                      oninput="calcProtecciones()" placeholder="150" />
-                    <span class="pf-inp-unit">kVA</span>
-                  </div>
-                </div>
-
-                <div class="pf-wrap">
-                  <label class="pf-label"><i data-lucide="percent"></i> Impedancia transformador
-                    <span class="pf-norm">Z%</span></label>
-                  <div class="pf-inp-wrap">
-                    <span class="pf-inp-icon"><i data-lucide="git-branch"></i></span>
-                    <input class="pf-inp has-unit" id="pr-z" type="number" min="0" step="0.01" value="5"
-                      oninput="calcProtecciones()" placeholder="5" />
-                    <span class="pf-inp-unit">%</span>
-                  </div>
-                </div>
-              </div>
+            <div class="bal-cab-btns">
+              <button type="button" class="btn btn-ghost" onclick="proG.nuevo()"><i data-lucide="file-plus"></i> Nuevo</button>
+              <button type="button" class="btn btn-ghost" onclick="proG.lista()"><i data-lucide="folder-open"></i> Mis cálculos</button>
+              <button type="button" class="btn btn-primary" onclick="proG.guardar()"><i data-lucide="save"></i> Guardar</button>
             </div>
           </div>
-
-          <!-- Resultado protecciones -->
-          <div id="pr-resultado" style="margin-bottom: 16px"></div>
-
-          <!-- Tabla de breakers estándar -->
-          <div class="calc-panel">
-            <div class="calc-panel-head">
-              <div class="calc-panel-icon" style="background: rgba(245, 200, 0, 0.12); color: var(--acc)">
-                <i data-lucide="toggle-left"></i>
-              </div>
-              <div>
-                <div class="calc-panel-title">
-                  Breakers estándar disponibles
+          <div class="bal-mini" id="pro-mini" aria-hidden="true"></div>
+          <div class="bal-cols">
+            <div>
+              <section class="bal-caja">
+                <h3>¿Qué vas a proteger?</h3>
+                <div id="pro-tipos" class="cab-usos"></div>
+                <div class="bal-g3">
+                  <div class="fld"><label for="pro-valor">Corriente o potencia</label>
+                    <div class="cab-valor"><input id="pro-valor" class="num-plain" type="number" inputmode="decimal" min="0" step="any" placeholder="Ej: 20" oninput="proTexto('valor',this)" /><select id="pro-unidad" aria-label="Unidad" onchange="proTexto('unidad',this)"></select></div></div>
+                  <div class="fld"><label for="pro-v">Voltaje medido (V)</label><input id="pro-v" class="num-plain" type="number" inputmode="decimal" min="0" step="any" onchange="proRango('v',this)" /></div>
+                  <div class="fld"><label for="pro-cable">¿Ya hay un cable puesto?</label><select id="pro-cable" onchange="proTexto('cable',this)"></select></div>
                 </div>
-                <div class="calc-panel-sub">
-                  Valores normalizados ANSI / UL — los resaltados son los
-                  recomendados
+                <div class="cab-con-tit">Conexión</div>
+                <div id="pro-con" class="cab-con"></div>
+              </section>
+              <details class="bal-caja cab-det" id="pro-mas">
+                <summary><span><b>Transformador y acometida</b><small id="pro-mas-txt"></small></span><i data-lucide="chevron-down"></i></summary>
+                <div class="bal-g3">
+                  <div class="fld"><label for="pro-kva">Potencia (kVA)</label><input id="pro-kva" class="num-plain" type="number" inputmode="decimal" min="0" step="any" oninput="proTexto('kva',this)" /></div>
+                  <div class="fld"><label for="pro-red">Tipo de transformador</label><select id="pro-red" onchange="proTexto('red',this)"><option value="mono">Monofásico 120/240 V</option><option value="tri">Trifásico</option></select></div>
+                  <div class="fld"><label for="pro-z">Impedancia (%)</label><input id="pro-z" class="num-plain" type="number" inputmode="decimal" min="0" step="any" onchange="proRango('z',this)" /></div>
+                  <div class="fld"><label for="pro-dist">Distancia al tablero (m)</label><input id="pro-dist" class="num-plain" type="number" inputmode="decimal" min="0" step="any" placeholder="Junto al transformador" oninput="proTexto('dist',this)" /></div>
+                  <div class="fld"><label for="pro-acom">Cable de acometida</label><select id="pro-acom" onchange="proTexto('acom',this)"></select></div>
+                  <div class="fld"><label for="pro-fp">Factor de potencia</label><input id="pro-fp" class="num-plain" type="number" inputmode="decimal" min="0" step="any" onchange="proRango('fp',this)" /></div>
                 </div>
-              </div>
-              <span class="calc-panel-norm">ANSI / UL</span>
+                <p class="bal-ayuda">Con estos datos se estima el cortocircuito. Vienen valores comunes: cámbialos por los de la placa del transformador.</p>
+              </details>
             </div>
-            <div style="padding: 16px">
-              <div style="display: flex; flex-wrap: wrap; gap: 6px" id="breaker-tag"></div>
-              <p style="margin-top: 14px; font-size: 11px; color: var(--t3)">
-                El valor en
-                <span style="color: var(--acc); font-weight: 700">amarillo</span>
-                es el breaker comercial recomendado para la corriente
-                calculada.
-              </p>
-            </div>
+            <aside class="bal-caja bal-lado cab-res">
+              <h3>Resultado</h3>
+              <div id="pro-resultado"></div>
+            </aside>
           </div>
+          <section class="bal-caja">
+            <h3>Comparación de breakers</h3>
+            <div class="cab-fila cab-fila-cab"><span>Breaker</span><span>Uso</span><span>Cable mínimo</span><span></span></div>
+            <div id="pro-comparar"></div>
+          </section>
+          <section class="bal-caja">
+            <h3>Para guardarlo</h3>
+            <div class="bal-g3">
+              <div class="fld"><label for="pro-nombre">Nombre *</label><input id="pro-nombre" maxlength="200" placeholder="Ej: Bomba del pozo" oninput="proTexto('nombre',this)" /></div>
+              <div class="fld"><label for="pro-cliente">Cliente</label><input id="pro-cliente" maxlength="200" oninput="proTexto('cliente',this)" /></div>
+              <div class="fld"><label for="pro-notas">Notas</label><input id="pro-notas" maxlength="300" oninput="proTexto('notas',this)" /></div>
+            </div>
+          </section>
         </div>
 
-        <!-- ══════════ TAB 4: TUBERÍAS / CONDUIT ══════════ -->
+        <!-- ══════════ TAB 4: TUBERÍAS (Tuberias.js) ══════════ -->
         <div id="calctab-tuberia" data-calctab="tuberia" style="display: none">
-          <!-- Panel de configuración -->
-          <div class="calc-panel">
-            <div class="calc-panel-head">
-              <div class="calc-panel-icon" style="background: rgba(34, 197, 94, 0.12); color: var(--ok)">
-                <i data-lucide="circle-dashed"></i>
-              </div>
-              <div>
-                <div class="calc-panel-title">
-                  Cálculo de Tuberías / Conduit
-                </div>
-                <div class="calc-panel-sub">
-                  Dimensionamiento de canalizaciones eléctricas por llenado
-                </div>
-              </div>
-              <span class="calc-panel-norm">NEC Chapter 9</span>
-              <div style="display: flex; gap: 6px; margin-left: auto">
-                <button type="button" class="btn btn-ghost btn-sm" onclick="abrirHistorialTuberias()"
-                  title="Ver tuberías guardadas">
-                  <i data-lucide="folder-open" style="width: 14px; height: 14px"></i>
-                  Mis cálculos
-                </button>
-                <button type="button" class="btn btn-info btn-sm" onclick="exportarPDFTuberia()" id="btn-pdf-tub">
-                  <i data-lucide="file-down" style="width: 14px; height: 14px"></i>
-                  PDF
-                </button>
-                <button type="button" class="btn btn-ok btn-sm" onclick="abrirGuardarTuberia()" id="btn-save-tub">
-                  <i data-lucide="save" style="width: 14px; height: 14px"></i>
-                  Guardar
-                </button>
-              </div>
+          <div class="bal-cab">
+            <div>
+              <h2>Tuberías</h2>
+              <p>Medida del tubo según los cables · NEC-SB-IE · <span id="tub-estado">Cálculo nuevo</span></p>
             </div>
-            <div class="calc-panel-body">
-              <!-- Grupo 1: Tipo de conduit -->
-              <div class="pf-sep">
-                <div class="pf-sep-line"></div>
-                <span class="pf-sep-txt"><i data-lucide="layers" style="
-                        width: 10px;
-                        height: 10px;
-                        display: inline;
-                        vertical-align: middle;
-                        margin-right: 3px;
-                      "></i>
-                  Tipo de canalización</span>
-                <div class="pf-sep-line"></div>
-              </div>
-              <div style="margin-bottom: 18px">
-                <div class="pf-radio-group" style="height: 44px; max-width: 620px">
-                  <button type="button" class="pf-radio-btn on" onclick="
-                        document.getElementById('tb-tipo').value = 'EMT';
-                        calcTuberia();
-                        this.parentElement
-                          .querySelectorAll('.pf-radio-btn')
-                          .forEach((b) => b.classList.remove('on'));
-                        this.classList.add('on');
-                      ">
-                    <i data-lucide="minus-circle"></i> EMT (metálico liviano)
-                  </button>
-                  <button type="button" class="pf-radio-btn" onclick="
-                        document.getElementById('tb-tipo').value = 'PVC40';
-                        calcTuberia();
-                        this.parentElement
-                          .querySelectorAll('.pf-radio-btn')
-                          .forEach((b) => b.classList.remove('on'));
-                        this.classList.add('on');
-                      ">
-                    <i data-lucide="circle"></i> PVC Cédula 40
-                  </button>
-                  <button type="button" class="pf-radio-btn" onclick="
-                        document.getElementById('tb-tipo').value = 'IMC';
-                        calcTuberia();
-                        this.parentElement
-                          .querySelectorAll('.pf-radio-btn')
-                          .forEach((b) => b.classList.remove('on'));
-                        this.classList.add('on');
-                      ">
-                    <i data-lucide="disc"></i> IMC (intermedio)
-                  </button>
-                  <button type="button" class="pf-radio-btn" onclick="
-                        document.getElementById('tb-tipo').value = 'RMC';
-                        calcTuberia();
-                        this.parentElement
-                          .querySelectorAll('.pf-radio-btn')
-                          .forEach((b) => b.classList.remove('on'));
-                        this.classList.add('on');
-                      ">
-                    <i data-lucide="circle-dot"></i> RMC (rígido)
-                  </button>
-                </div>
-                <input type="hidden" id="tb-tipo" value="EMT" />
-              </div>
-
-              <!-- Grupo 2: Conductores -->
-              <div class="pf-sep">
-                <div class="pf-sep-line"></div>
-                <span class="pf-sep-txt"><i data-lucide="cable" style="
-                        width: 10px;
-                        height: 10px;
-                        display: inline;
-                        vertical-align: middle;
-                        margin-right: 3px;
-                      "></i>
-                  Datos del conductor</span>
-                <div class="pf-sep-line"></div>
-              </div>
-              <div class="pf-grid pf-grid-4">
-                <div class="pf-wrap">
-                  <label class="pf-label"><i data-lucide="hash"></i> N.º de conductores</label>
-                  <div class="pf-inp-wrap">
-                    <span class="pf-inp-icon"><i data-lucide="list"></i></span>
-                    <input class="pf-inp" id="tb-ncond" type="number" min="1" max="50" step="1" value=""
-                      oninput="calcTuberia()" style="padding-left: 38px" />
-                  </div>
-                </div>
-
-                <div class="pf-wrap">
-                  <label class="pf-label"><i data-lucide="ruler"></i> Calibre del conductor</label>
-                  <div class="pf-inp-wrap is-select has-icon">
-                    <span class="pf-inp-icon"><i data-lucide="align-center"></i></span>
-                    <select class="pf-inp" id="tb-awg" onchange="calcTuberia()">
-                      <option value="" selected disabled hidden>
-                        Selecciona calibre
-                      </option>
-                      <option value="14">AWG #14 — 2.08 mm²</option>
-                      <option value="12">AWG #12 — 3.31 mm²</option>
-                      <option value="10">AWG #10 — 5.26 mm²</option>
-                      <option value="8">AWG #8 — 8.37 mm²</option>
-                      <option value="6">AWG #6 — 13.3 mm²</option>
-                      <option value="4">AWG #4 — 21.2 mm²</option>
-                      <option value="2">AWG #2 — 33.6 mm²</option>
-                      <option value="1">AWG #1 — 42.4 mm²</option>
-                      <option value="1/0">AWG 1/0 — 53.5 mm²</option>
-                      <option value="2/0">AWG 2/0 — 67.4 mm²</option>
-                      <option value="3/0">AWG 3/0 — 85.0 mm²</option>
-                      <option value="4/0">AWG 4/0 — 107 mm²</option>
-                      <option value="250">250 kcmil — 127 mm²</option>
-                      <option value="350">350 kcmil — 177 mm²</option>
-                      <option value="500">500 kcmil — 253 mm²</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div class="pf-wrap">
-                  <label class="pf-label"><i data-lucide="shield-check"></i> Aislamiento</label>
-                  <div class="pf-inp-wrap is-select has-icon">
-                    <span class="pf-inp-icon"><i data-lucide="thermometer"></i></span>
-                    <select class="pf-inp" id="tb-aislamiento" onchange="calcTuberia()">
-                      <option value="" selected disabled hidden>
-                        Selecciona Aislamiento
-                      </option>
-                      <option value="THHN">THHN/THWN-2 — 90°C</option>
-                      <option value="THW">THW — 75°C</option>
-                      <option value="XHHW">XHHW-2 — 90°C</option>
-                    </select>
-                  </div>
-                </div>
-
-                <!-- Info fill -->
-                <div class="pf-wrap">
-                  <label class="pf-label"><i data-lucide="info"></i> Factor de llenado</label>
-                  <div style="
-                        display: flex;
-                        gap: 6px;
-                        height: 42px;
-                        align-items: center;
-                      ">
-                    <div style="
-                          flex: 1;
-                          background: var(--s2);
-                          border: 1.5px solid rgba(255, 255, 255, 0.09);
-                          border-radius: 10px;
-                          padding: 8px 12px;
-                          display: flex;
-                          align-items: center;
-                          gap: 8px;
-                          height: 100%;
-                        ">
-                      <span id="tb-fill-factor-lbl" style="
-                            font-family: &quot;DM Mono&quot;, monospace;
-                            font-weight: 800;
-                            font-size: 18px;
-                            color: var(--acc);
-                          ">40%</span>
-                      <div>
-                        <div style="
-                              font-size: 10px;
-                              color: var(--t3);
-                              font-weight: 600;
-                            ">
-                          NEC Table 1
-                        </div>
-                        <div id="tb-fill-rule-lbl" style="font-size: 10px; color: var(--t3)">
-                          3+ conductores
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
+            <div class="bal-cab-btns">
+              <button type="button" class="btn btn-ghost" onclick="tubG.nuevo()"><i data-lucide="file-plus"></i> Nuevo</button>
+              <button type="button" class="btn btn-ghost" onclick="tubG.lista()"><i data-lucide="folder-open"></i> Mis cálculos</button>
+              <button type="button" class="btn btn-primary" onclick="tubG.guardar()"><i data-lucide="save"></i> Guardar</button>
             </div>
           </div>
-
-          <!-- Resultado tubería -->
-          <div id="tb-resultado" style="margin-bottom: 16px"></div>
-
-          <!-- Tabla de referencia conduits -->
-          <div class="calc-panel">
-            <div class="calc-panel-head">
-              <div class="calc-panel-icon" style="
-                    background: rgba(59, 130, 246, 0.12);
-                    color: var(--info);
-                  ">
-                <i data-lucide="table-2"></i>
-              </div>
-              <div>
-                <div class="calc-panel-title">Tabla de Conduits EMT</div>
-                <div class="calc-panel-sub">
-                  Áreas internas y capacidades de llenado máximo
-                </div>
-              </div>
-              <span class="calc-panel-norm">NEC Ch.9 Table 4</span>
+          <div class="bal-mini" id="tub-mini" aria-hidden="true"></div>
+          <div class="bal-cols">
+            <div>
+              <section class="bal-caja">
+                <h3>Cables que van adentro</h3>
+                <p class="bal-ayuda">Toca un circuito para agregarlo completo, con su tierra, o agrega los cables uno por uno.</p>
+                <div id="tub-circuitos" class="bal-chips"></div>
+                <form class="tub-form" onsubmit="tubAgregar(event)">
+                  <div class="fld"><label for="tub-awg">Calibre</label><select id="tub-awg"></select></div>
+                  <div class="fld"><label for="tub-uso">Es</label><select id="tub-uso"><option value="c">Línea o neutro</option><option value="t">Tierra</option></select></div>
+                  <div class="fld"><label for="tub-n">Cantidad</label><input id="tub-n" class="num-plain" type="number" inputmode="numeric" min="1" max="100" step="1" value="1" /></div>
+                  <button type="submit" class="btn btn-ok">Agregar</button>
+                </form>
+                <div id="tub-lista"></div>
+                <button type="button" class="btn btn-ghost btn-sm tub-limpiar" id="tub-limpiar" onclick="tubLimpiar()" hidden>Quitar todos</button>
+              </section>
+              <section class="bal-caja">
+                <h3>Tubería</h3>
+                <div id="tub-tubos" class="cab-con"></div>
+                <div class="fld tub-aisla"><label for="tub-aisla">Tipo de cable</label><select id="tub-aisla" onchange="tubElegir('aisla',this.value)"></select></div>
+              </section>
             </div>
-            <div class="tbl-wrap" style="padding: 12px">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Diámetro nominal</th>
-                    <th>Área interna (mm²)</th>
-                    <th>1 conductor (53%)</th>
-                    <th>2 conductores (31%)</th>
-                    <th>3+ conductores (40%)</th>
-                  </tr>
-                </thead>
-                <tbody id="tbl-conduit-ref"></tbody>
-              </table>
-            </div>
+            <aside class="bal-caja bal-lado cab-res">
+              <h3>Resultado</h3>
+              <div id="tub-resultado"></div>
+            </aside>
           </div>
+          <section class="bal-caja">
+            <h3>Comparación de medidas</h3>
+            <div class="cab-fila cab-fila-cab"><span>Medida</span><span>Área interna</span><span>Ocupada</span><span></span></div>
+            <div id="tub-comparar"></div>
+          </section>
+          <section class="bal-caja">
+            <h3>Para guardarlo</h3>
+            <div class="bal-g3">
+              <div class="fld"><label for="tub-nombre">Nombre *</label><input id="tub-nombre" maxlength="200" placeholder="Ej: Tablero a cocina" oninput="tubEscribir('nombre',this)" /></div>
+              <div class="fld"><label for="tub-cliente">Cliente</label><input id="tub-cliente" maxlength="200" oninput="tubEscribir('cliente',this)" /></div>
+              <div class="fld"><label for="tub-notas">Notas</label><input id="tub-notas" maxlength="300" oninput="tubEscribir('notas',this)" /></div>
+            </div>
+          </section>
+          <details class="bal-caja cab-det">
+            <summary><span><b>¿Cuántos cables caben?</b><small id="tub-ref-txt"></small></span><i data-lucide="chevron-down"></i></summary>
+            <div class="cab-ref"><table><thead><tr id="tub-ref-cab"></tr></thead><tbody id="tub-ref"></tbody></table></div>
+            <p class="bal-ayuda">Calibres en AWG, contando también la tierra.</p>
+          </details>
         </div>
       </div>
 
@@ -2253,18 +1940,21 @@
   <div id="pdf-template"></div>
   <div id="toast"></div>
   <script src="BalanceCargas.js?v=1.6.0"></script>
-  <script src="Cables.js?v=1.0.0"></script>
-  <script src="IVAConfig.js?v=1.1.22"></script>
-  <!-- MODAL: Cálculos de cable guardados -->
-  <div class="modal-bg" id="m-cab">
+  <script src="CalcComun.js?v=1.0.0"></script>
+  <script src="Cables.js?v=1.1.0"></script>
+  <script src="Protecciones.js?v=1.0.0"></script>
+  <script src="Tuberias.js?v=1.0.0"></script>
+  <script src="IVAConfig.js?v=1.1.23"></script>
+  <!-- MODAL: Cálculos guardados de cables, protecciones y tuberías -->
+  <div class="modal-bg" id="m-calc">
     <div class="modal">
       <div class="modal-hd">
-        <div class="modal-title">Mis cálculos de cable</div>
-        <button type="button" class="modal-x" onclick="closeModal('m-cab')" aria-label="Cerrar">
+        <div class="modal-title" id="calc-guardados-titulo"></div>
+        <button type="button" class="modal-x" onclick="closeModal('m-calc')" aria-label="Cerrar">
           <i data-lucide="x"></i>
         </button>
       </div>
-      <div class="modal-body" id="cab-guardados"></div>
+      <div class="modal-body" id="calc-guardados"></div>
     </div>
   </div>
 
@@ -2280,221 +1970,6 @@
       <div class="modal-body" id="bal-proyectos"></div>
     </div>
   </div>
-
-  <!-- MODAL: Guardar cálculo de Protección -->
-  <div class="modal-bg" id="m-pr-guardar" onclick="if (event.target === this) closeModal('m-pr-guardar');">
-    <div class="modal" style="max-width: 440px">
-      <div class="modal-head">
-        <span style="
-              font-size: 15px;
-              font-weight: 700;
-              display: flex;
-              align-items: center;
-              gap: 8px;
-            ">
-          <i data-lucide="save" style="width: 18px; height: 18px; color: var(--err)"></i>
-          Guardar Cálculo de Protección
-        </span>
-        <button type="button" onclick="closeModal('m-pr-guardar')" class="btn btn-ghost btn-sm">
-          <i data-lucide="x" style="width: 14px; height: 14px"></i>
-        </button>
-      </div>
-      <div style="
-            padding: 20px;
-            display: flex;
-            flex-direction: column;
-            gap: 14px;
-          ">
-        <div id="pr-guardar-err" class="alert err"></div>
-        <div class="fld">
-          <label>Nombre del cálculo
-            <span style="color: var(--err)">*</span></label>
-          <input id="pr-guardar-nombre" placeholder="Ej: Protección tablero principal" />
-        </div>
-        <div class="fld">
-          <label>Proyecto / Cliente
-            <span style="color: var(--t3); font-weight: 400">(opcional)</span></label>
-          <input id="pr-guardar-cliente" placeholder="Ej: Vivienda Sr. Torres" />
-        </div>
-        <div class="fld">
-          <label>Notas
-            <span style="color: var(--t3); font-weight: 400">(opcional)</span></label>
-          <textarea id="pr-guardar-notas" rows="2" placeholder="Observaciones del diseño…"
-            style="resize: vertical; min-height: 52px"></textarea>
-        </div>
-        <div style="
-              background: var(--s2);
-              border: 1px solid var(--bd);
-              border-radius: 10px;
-              padding: 12px;
-              font-size: 12px;
-              color: var(--t2);
-            ">
-          <div style="
-                font-size: 10px;
-                font-weight: 700;
-                text-transform: uppercase;
-                letter-spacing: 0.8px;
-                color: var(--t3);
-                margin-bottom: 8px;
-              ">
-            Resumen a guardar
-          </div>
-          <div id="pr-guardar-preview-body">—</div>
-        </div>
-      </div>
-      <div class="modal-ft">
-        <button type="button" class="btn btn-ghost" onclick="closeModal('m-pr-guardar')">
-          Cancelar
-        </button>
-        <button type="button" class="btn btn-acc" id="btn-pr-guardar-ok" onclick="confirmarGuardarProteccion()">
-          <i data-lucide="save" style="width: 15px; height: 15px"></i>
-          <span class="btn-lbl">Guardar en BD</span>
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- MODAL: Historial de Protecciones -->
-  <div class="modal-bg" id="m-protecciones" onclick="if (event.target === this) closeModal('m-protecciones');">
-    <div class="modal" style="max-width: 680px">
-      <div class="modal-head">
-        <span style="
-              font-size: 15px;
-              font-weight: 700;
-              display: flex;
-              align-items: center;
-              gap: 8px;
-            ">
-          <i data-lucide="folder-open" style="width: 18px; height: 18px; color: var(--err)"></i>
-          Historial de Cálculos de Protecciones
-        </span>
-        <button type="button" onclick="closeModal('m-protecciones')" class="btn btn-ghost btn-sm">
-          <i data-lucide="x" style="width: 14px; height: 14px"></i>
-        </button>
-      </div>
-      <div style="padding: 16px">
-        <div id="pr-historial-list" style="min-height: 80px">
-          <div class="loading">
-            <div class="spin"></div>
-            <p>Cargando…</p>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- MODAL: Guardar cálculo de Tubería -->
-  <div class="modal-bg" id="m-tb-guardar" onclick="if (event.target === this) closeModal('m-tb-guardar');">
-    <div class="modal" style="max-width: 440px">
-      <div class="modal-head">
-        <span style="
-              font-size: 15px;
-              font-weight: 700;
-              display: flex;
-              align-items: center;
-              gap: 8px;
-            ">
-          <i data-lucide="save" style="width: 18px; height: 18px; color: var(--ok)"></i>
-          Guardar Cálculo de Tubería
-        </span>
-        <button type="button" onclick="closeModal('m-tb-guardar')" class="btn btn-ghost btn-sm">
-          <i data-lucide="x" style="width: 14px; height: 14px"></i>
-        </button>
-      </div>
-      <div style="
-            padding: 20px;
-            display: flex;
-            flex-direction: column;
-            gap: 14px;
-          ">
-        <div id="tb-guardar-err" class="alert err"></div>
-        <div class="fld">
-          <label>Nombre del cálculo
-            <span style="color: var(--err)">*</span></label>
-          <input id="tb-guardar-nombre" placeholder="Ej: Conduit circuito cocina" />
-        </div>
-        <div class="fld">
-          <label>Proyecto / Cliente
-            <span style="color: var(--t3); font-weight: 400">(opcional)</span></label>
-          <input id="tb-guardar-cliente" placeholder="Ej: Vivienda Sr. Torres" />
-        </div>
-        <div class="fld">
-          <label>Notas
-            <span style="color: var(--t3); font-weight: 400">(opcional)</span></label>
-          <textarea id="tb-guardar-notas" rows="2" placeholder="Observaciones del diseño…"
-            style="resize: vertical; min-height: 52px"></textarea>
-        </div>
-        <div style="
-              background: var(--s2);
-              border: 1px solid var(--bd);
-              border-radius: 10px;
-              padding: 12px;
-              font-size: 12px;
-              color: var(--t2);
-            ">
-          <div style="
-                font-size: 10px;
-                font-weight: 700;
-                text-transform: uppercase;
-                letter-spacing: 0.8px;
-                color: var(--t3);
-                margin-bottom: 8px;
-              ">
-            Resumen a guardar
-          </div>
-          <div id="tb-guardar-preview-body">—</div>
-        </div>
-      </div>
-      <div class="modal-ft">
-        <button type="button" class="btn btn-ghost" onclick="closeModal('m-tb-guardar')">
-          Cancelar
-        </button>
-        <button type="button" class="btn btn-acc" id="btn-tb-guardar-ok" onclick="confirmarGuardarTuberia()">
-          <i data-lucide="save" style="width: 15px; height: 15px"></i>
-          <span class="btn-lbl">Guardar en BD</span>
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- MODAL: Historial de Tuberías / Conduit -->
-  <div class="modal-bg" id="m-tuberias" onclick="if (event.target === this) closeModal('m-tuberias');">
-    <div class="modal" style="max-width: 680px">
-      <div class="modal-head">
-        <span style="
-              font-size: 15px;
-              font-weight: 700;
-              display: flex;
-              align-items: center;
-              gap: 8px;
-            ">
-          <i data-lucide="folder-open" style="width: 18px; height: 18px; color: var(--ok)"></i>
-          Historial de Cálculos de Tuberías / Conduit
-        </span>
-        <button type="button" onclick="closeModal('m-tuberias')" class="btn btn-ghost btn-sm">
-          <i data-lucide="x" style="width: 14px; height: 14px"></i>
-        </button>
-      </div>
-      <div style="padding: 16px">
-        <div id="tb-historial-list" style="min-height: 80px">
-          <div class="loading">
-            <div class="spin"></div>
-            <p>Cargando…</p>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- PDF CABLE (contenedor oculto) -->
-  <div id="pdf-cable-calc" style="
-        display: none;
-        position: absolute;
-        left: -9999px;
-        top: 0;
-        width: 794px;
-      "></div>
 
   <!-- PDF INFORME (oculto para renderizado) -->
   <div id="pdf-informe" style="
