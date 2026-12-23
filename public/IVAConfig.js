@@ -1583,16 +1583,24 @@ function toast(msg,tipo='ok'){
   clearTimeout(toastT);toastT=setTimeout(()=>{el.className='';el.textContent='';},tipo==='info'?5000:4000);
 }
 // ─── PERFIL / USER DROPDOWN ────────────────────────────────────
+function nombreSinTitulo(){return `${usuario?.nombre||''} ${usuario?.apellido||''}`.trim().split(/\s+/).filter(x=>!/^\p{L}+\.$/u.test(x)).join(' ');}
+// Iniciales del nombre y del apellido, sin contar el título: "Ing. Ana Mora" es AM
+function inicialesUsuario(){
+  const partes=nombreSinTitulo().split(' ').filter(Boolean);
+  const ini=x=>x?x[0].toUpperCase():'';
+  // Con cuatro palabras son dos nombres y dos apellidos
+  return partes.length?ini(partes[0])+ini(partes.length>3?partes[2]:partes[1]):'?';
+}
 function _actualizarUiUsuario(){
   pintarSaludo();
   const nombre=usuario?.nombre||'';
   const apellido=usuario?.apellido||'';
   const nombreCompleto=apellido?`${nombre} ${apellido}`:nombre;
-  const inicial=nombre[0]?.toUpperCase()||'?';
+  const inicial=inicialesUsuario();
   // sidebar
   const nmEl=document.getElementById('user-nm');
   const avEl=document.getElementById('user-av');
-  if(nmEl)nmEl.textContent=nombreCompleto;
+  if(nmEl)nmEl.textContent=nombreSinTitulo()||nombreCompleto; // el espacio es corto: el título se lee en el menú
   if(avEl)avEl.textContent=inicial;
   // dropdown
   const ddAv=document.getElementById('dd-av');
@@ -1602,50 +1610,35 @@ function _actualizarUiUsuario(){
   if(ddAv)ddAv.textContent=inicial;
   if(ddNm)ddNm.textContent=nombreCompleto;
   if(ddEm)ddEm.textContent=usuario?.email||'';
-  if(ddCed)ddCed.textContent=usuario?.cedula?`CI/RUC: ${usuario.cedula}`:'';
+  if(ddCed){ddCed.textContent=usuario?.cedula?`C.I. / RUC ${usuario.cedula}`:'';ddCed.parentElement.hidden=!usuario?.cedula;}
+  const ddRol=document.getElementById('dd-rol');if(ddRol)ddRol.innerHTML=rolIconHTML(usuario||{});
+}
+function cerrarMenuUsuario(){
+  document.getElementById('user-dropdown')?.classList.remove('open');
+  const card=document.getElementById('user-card-btn');
+  card?.classList.remove('dd-open');card?.setAttribute('aria-expanded','false');
 }
 function toggleUserDropdown(e){
   e.stopPropagation();
-  const card=document.getElementById('user-card-btn');
-  const dd=document.getElementById('user-dropdown');
+  const card=document.getElementById('user-card-btn'),dd=document.getElementById('user-dropdown');
   if(!dd||!card)return;
-  const isOpen=dd.classList.contains('open');
-  if(isOpen){
-    dd.style.display='none';dd.classList.remove('open');
-    card.classList.remove('dd-open');card.setAttribute('aria-expanded','false');
-  } else {
-    // Calcular posición fija basada en la tarjeta del usuario
-    const rect=card.getBoundingClientRect();
-    dd.style.display='block';
-    dd.style.left=rect.left+'px';
-    dd.style.width=rect.width+'px';
-    // Intentar arriba primero, si no cabe abajo
-    const ddH=dd.offsetHeight||200;
-    if(rect.top-ddH-8>0){
-      dd.style.top=(rect.top-ddH-8)+'px';
-    } else {
-      dd.style.top=(rect.bottom+8)+'px';
-    }
-    dd.classList.add('open');
-    card.classList.add('dd-open');card.setAttribute('aria-expanded','true');
-  }
+  if(dd.classList.contains('open')){cerrarMenuUsuario();return;}
+  // En web se abre encima de la tarjeta; en celular sale desde abajo (lo ubica el CSS)
+  const rect=card.getBoundingClientRect();
+  dd.style.setProperty('--dd-x',rect.left+'px');
+  dd.style.setProperty('--dd-y',(window.innerHeight-rect.top+10)+'px');
+  dd.classList.add('open');
+  card.classList.add('dd-open');card.setAttribute('aria-expanded','true');
 }
-document.addEventListener('click',function(e){
-  const card=document.getElementById('user-card-btn');
-  const dd=document.getElementById('user-dropdown');
-  if(dd&&card&&!card.contains(e.target)&&!dd.contains(e.target)){
-    dd.style.display='none';dd.classList.remove('open');
-    card.classList.remove('dd-open');card.setAttribute('aria-expanded','false');
-  }
+document.addEventListener('click',e=>{if(!document.getElementById('user-dropdown')?.contains(e.target))cerrarMenuUsuario();});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&document.getElementById('user-dropdown')?.classList.contains('open')){cerrarMenuUsuario();document.getElementById('user-card-btn').focus();}
+  if((e.key==='Enter'||e.key===' ')&&e.target.id==='user-card-btn'){e.preventDefault();toggleUserDropdown(e);if(document.getElementById('user-dropdown').classList.contains('open'))document.querySelector('#user-dropdown .dd-item').focus();}
 });
 function abrirEditarPerfil(){
-  // cerrar dropdown
-  const dd=document.getElementById('user-dropdown');
-  const card=document.getElementById('user-card-btn');
-  if(dd){dd.style.display='none';dd.classList.remove('open');}
-  if(card){card.classList.remove('dd-open');card.setAttribute('aria-expanded','false');}
+  cerrarMenuUsuario();
   // rellenar modal
-  const inicial=(usuario?.nombre||'?')[0].toUpperCase();
+  const inicial=inicialesUsuario();
   const avBig=document.getElementById('perfil-av-big');
   if(avBig)avBig.textContent=inicial;
   const s=v=>document.getElementById(v);
@@ -2532,9 +2525,7 @@ async function toggleModulo(mod, enabled) {
 
 // Abrir modal y sincronizar checkboxes con estado actual
 function abrirConfigModulos() {
-  const _dd = document.getElementById('user-dropdown');
-  if (_dd) { _dd.style.display = 'none'; _dd.classList.remove('open'); }
-  document.getElementById('user-card-btn')?.classList.remove('dd-open');
+  cerrarMenuUsuario();
   Object.keys(MODULOS_CONFIG).forEach(mod => {
     const cb = document.getElementById('mod-' + mod);
     if (cb) cb.checked = _modulosState[mod] !== false;

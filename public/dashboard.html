@@ -13,7 +13,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600;9..40,700&family=DM+Mono:wght@400;500&display=swap"
     rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=1.2.0" />
+  <link rel="stylesheet" href="style.css?v=1.2.1" />
   <script src="/vendor/lucide-0.460.0.min.js"></script>
   <script src="/vendor/html2pdf-0.10.1.bundle.min.js"></script>
   <script src="/vendor/jspdf-2.5.1.umd.min.js"></script>
@@ -78,7 +78,7 @@
       </div>
     </div>
     <div class="sb-foot">
-      <div class="user-card" id="user-card-btn" onclick="toggleUserDropdown(event)" role="button" aria-haspopup="true"
+      <div class="user-card" id="user-card-btn" onclick="toggleUserDropdown(event)" role="button" tabindex="0" aria-label="Menú de usuario" aria-haspopup="true"
         aria-expanded="false">
         <div class="user-av" id="user-av">?</div>
         <div class="user-info">
@@ -90,59 +90,37 @@
             <path d="m6 9 6 6 6-6" />
           </svg>
         </span>
-        <!-- Dropdown -->
-        <div class="user-dropdown" id="user-dropdown">
-          <div class="modal-perfil-av" id="dd-av" style="
-                width: 40px;
-                height: 40px;
-                font-size: 18px;
-                margin: 8px auto 10px;
-              ">
-            ?
-          </div>
-          <div style="text-align: center; margin-bottom: 10px; padding: 0 8px">
-            <div style="font-size: 13px; font-weight: 700; color: var(--t1)" id="dd-nombre">
-              —
-            </div>
-            <div style="font-size: 11px; color: var(--t3)" id="dd-email">
-              —
-            </div>
-            <div style="
-                  font-size: 11px;
-                  color: var(--t3);
-                  font-family: &quot;DM Mono&quot;, monospace;
-                  margin-top: 2px;
-                " id="dd-cedula"></div>
-          </div>
-          <div class="dd-sep"></div>
-          <button class="dd-item" onclick="abrirEditarPerfil()">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2" />
-              <circle cx="12" cy="7" r="4" />
-            </svg>
-            Editar mi perfil
-          </button>
-          <button class="dd-item" onclick="abrirConfigModulos()">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <circle cx="12" cy="12" r="3"/>
-              <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2 2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 012 2 2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z"/>
-            </svg>
-            Configuración
-          </button>
-          <div class="dd-sep"></div>
-          <button class="dd-item danger" onclick="logout()">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4" />
-              <polyline points="16 17 21 12 16 7" />
-              <line x1="21" y1="12" x2="9" y2="12" />
-            </svg>
-            Cerrar sesión
-          </button>
-        </div>
       </div>
       <button class="btn-out" onclick="logout()">Cerrar sesión</button>
     </div>
   </nav>
+  <!-- Menú de usuario -->
+  <div class="user-dropdown" role="dialog" aria-label="Menú de usuario" id="user-dropdown">
+    <div class="dd-cab">
+      <div class="user-av" id="dd-av">?</div>
+      <div class="dd-quien">
+        <strong id="dd-nombre">—</strong>
+        <span class="role-badge" id="dd-rol"></span>
+      </div>
+      <div class="dd-dato"><i data-lucide="mail"></i><span id="dd-email">—</span></div>
+      <div class="dd-dato" id="dd-ced-fila"><i data-lucide="id-card"></i><span id="dd-cedula"></span></div>
+    </div>
+    <button type="button" class="dd-item" onclick="abrirEditarPerfil()">
+      <span class="dd-ico"><i data-lucide="user-round"></i></span>
+      <span class="dd-txt">Editar mi perfil<small>Tus datos y los de tu empresa</small></span>
+      <i data-lucide="chevron-right"></i>
+    </button>
+    <button type="button" class="dd-item" onclick="abrirConfigModulos()">
+      <span class="dd-ico"><i data-lucide="settings"></i></span>
+      <span class="dd-txt">Configuración<small>Módulos que se muestran</small></span>
+      <i data-lucide="chevron-right"></i>
+    </button>
+    <button type="button" class="dd-item danger" onclick="logout()">
+      <span class="dd-ico"><i data-lucide="log-out"></i></span>
+      <span class="dd-txt">Cerrar sesión</span>
+    </button>
+  </div>
+  <div class="dd-fondo"></div>
   <!-- Barra inferior (solo celular) -->
   <nav class="bnav" aria-label="Navegación principal">
     <button type="button" data-nav="inicio" class="on" onclick="ir('inicio')"><i data-lucide="house"></i>Inicio</button>
@@ -1980,7 +1958,7 @@
   <script src="Cables.js?v=1.1.0"></script>
   <script src="Protecciones.js?v=1.0.0"></script>
   <script src="Tuberias.js?v=1.0.0"></script>
-  <script src="IVAConfig.js?v=1.1.26"></script>
+  <script src="IVAConfig.js?v=1.1.27"></script>
   <!-- MODAL: Cálculos guardados de cables, protecciones y tuberías -->
   <div class="modal-bg" id="m-calc">
     <div class="modal">

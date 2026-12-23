@@ -176,19 +176,21 @@ body{
 /* Pie sidebar */
 .sb-foot{padding:10px;border-top:1px solid var(--bd);overflow:hidden}
 .user-card{
-  background:var(--s2);border-radius:var(--r);
-  padding:4px;display:flex;align-items:center;gap:6px;
+  background:var(--s2);border-radius:14px;
+  padding:9px 10px;display:flex;align-items:center;gap:10px;
   overflow:hidden;cursor:pointer;position:relative;
-  border:1px solid transparent;
+  border:1px solid var(--bd);
   transition:border-color .15s,background .15s;
 }
-.user-card:hover{border-color:var(--bd2);background:var(--s3)}
+.user-card:hover,.user-card.dd-open{border-color:rgba(245,200,0,.35);background:var(--s3)}
+.sidebar.collapsed .user-card{padding:6px 0;gap:0;justify-content:center}
+.sidebar.collapsed .user-av{width:30px;height:30px;font-size:12px}
 .user-av{
-  width:32px;height:32px;border-radius:50%;
-  background:var(--acc);color:#000;
-  font-weight:700;font-size:14px;
+  width:36px;height:36px;border-radius:50%;
+  background:linear-gradient(135deg,#FFDD3C,#EFB700);color:#1A1400;
+  font-weight:700;font-size:14px;letter-spacing:-.2px;
   display:flex;align-items:center;justify-content:center;
-  flex-shrink:0;box-shadow:0 2px 8px rgba(245,200,0,.3);
+  flex-shrink:0;
 }
 .user-info{flex:1;min-width:0;overflow:hidden;max-width:140px;transition:max-width .28s ease,opacity .2s ease}
 .sidebar.collapsed .user-info{max-width:0;opacity:0;pointer-events:none}
@@ -203,26 +205,51 @@ body{
 .sidebar.collapsed .user-chevron{max-width:0;opacity:0;overflow:hidden}
 .user-card.dd-open .user-chevron{transform:rotate(180deg)}
 .user-dropdown{
-  position:fixed;background:var(--s2);border:1px solid var(--bd2);border-radius:14px;
-  padding:6px;box-shadow:var(--shadow-float);
-  display:none;z-index:1200;min-width:215px;
+  position:fixed;left:var(--dd-x,10px);bottom:var(--dd-y,70px);width:300px;z-index:1200;
+  display:none;padding:8px;border:1px solid var(--bd2);border-radius:20px;
+  background:var(--s1);box-shadow:0 24px 60px rgba(0,0,0,.6);
   animation:ddFadeIn .18s ease;
 }
 .user-dropdown.open{display:block}
-@keyframes ddFadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
-.dd-item{
-  display:flex;align-items:center;gap:9px;
-  padding:9px 11px;border-radius:9px;
-  font-size:13px;font-weight:500;color:var(--t1);
-  cursor:pointer;transition:background .12s,color .12s;
-  border:none;background:none;width:100%;text-align:left;
-  font-family:'Inter',sans-serif;
+/* Un doble toque en la tarjeta no debe caer en Cerrar sesión */
+@keyframes ddEspera{0%,99%{pointer-events:none}}
+@keyframes ddSube{from{transform:translateY(100%)}to{transform:none}}
+@keyframes ddFadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.dd-cab{
+  display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 12px;margin-bottom:8px;padding:16px;border-radius:14px;
+  background:linear-gradient(135deg,rgba(245,200,0,.16),rgba(245,200,0,.03) 60%),var(--s2);
 }
-.dd-item:hover{background:var(--s3)}
-.dd-item.danger:hover{background:rgba(239,68,68,.12);color:var(--err)}
-.dd-item svg{width:15px;height:15px;flex-shrink:0;color:var(--t3)}
-.dd-item.danger svg{color:var(--err)}
-.dd-sep{height:1px;background:var(--bd);margin:4px 0}
+.dd-cab .user-av{width:48px;height:48px;font-size:18px;box-shadow:none}
+.dd-quien{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:5px;min-width:0}
+.dd-quien strong{font-size:15px;font-weight:700;line-height:1.25;color:var(--t1);overflow-wrap:anywhere}
+.dd-quien #dd-rol{display:contents}
+.dd-quien .role-badge{padding:3px 9px;border-radius:99px;font:600 11px 'Inter',sans-serif;letter-spacing:0;text-transform:none}
+.dd-dato{grid-column:1/-1;display:flex;align-items:center;gap:9px;min-width:0;font-size:13px;color:var(--t2);overflow-wrap:anywhere}
+.dd-dato[hidden]{display:none}
+.dd-quien + .dd-dato{margin-top:6px}
+.dd-dato span{min-width:0}
+.dd-dato svg{width:15px;height:15px;flex-shrink:0}
+.dd-item{
+  display:flex;align-items:center;gap:12px;width:100%;padding:9px 10px;border:0;border-radius:13px;background:none;
+  font:600 14px 'Inter',sans-serif;color:var(--t1);text-align:left;cursor:pointer;transition:background .12s;
+}
+.dd-item:focus-visible,.user-card:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.dd-ico{display:flex;align-items:center;justify-content:center;width:38px;height:38px;flex-shrink:0;border-radius:11px;background:var(--s3);color:var(--t2);transition:background .12s,color .12s}
+.dd-ico svg{width:18px;height:18px}
+.dd-txt{flex:1;min-width:0}
+.dd-txt small{display:block;margin-top:2px;font-size:12px;font-weight:400;color:var(--t2)}
+.dd-item > svg{width:16px;height:16px;flex-shrink:0;color:var(--t2);transition:transform .12s}
+.dd-item.danger{margin-top:4px;color:#f87171}
+.dd-item.danger .dd-ico{background:var(--err-d);color:#f87171}
+.dd-fondo{display:none}
+@media(hover:hover){
+  .dd-item:hover{background:var(--s2)}
+  .dd-item:hover .dd-ico{background:var(--acc-d);color:var(--acc)}
+  .dd-item:hover > svg{transform:translateX(2px)}
+  .dd-item.danger:hover .dd-ico{background:var(--err-d);color:#f87171}
+  .dd-item.danger:hover{background:var(--err-d)}
+}
+@media(prefers-reduced-motion:reduce){.user-dropdown{animation:none}}
 .modal-perfil-av{
   width:56px;height:56px;border-radius:50%;
   background:var(--acc);color:#000;font-weight:800;font-size:24px;
@@ -959,10 +986,19 @@ mark{background:rgba(245,200,0,.2);color:var(--t1);border-radius:2px;padding:0 1
   .user-info{max-width:none}
   .user-nm{font-size:15px}
   .role-badge{font-family:'Inter',sans-serif;font-size:11px;letter-spacing:0;text-transform:none;padding:2px 8px;border-radius:6px}
-  .user-dropdown .dd-item{height:46px;font-size:15px;gap:12px}
-  .user-dropdown .dd-item svg{width:18px;height:18px}
-  #dd-nombre{font-size:15px!important}
-  #dd-email,#dd-cedula{font-size:12px!important;overflow-wrap:anywhere}
+  /* El menú de usuario sale desde abajo, como en las apps */
+  .user-dropdown{left:0;right:0;bottom:0;width:auto;max-height:90vh;overflow-y:auto;padding:26px 14px calc(14px + env(safe-area-inset-bottom));border-width:1px 0 0;border-radius:26px 26px 0 0;animation:ddSube .26s cubic-bezier(.2,.8,.2,1),ddEspera .45s}
+  .user-dropdown::before{content:'';position:absolute;top:10px;left:50%;width:40px;height:4px;margin-left:-20px;border-radius:4px;background:var(--s5)}
+  .user-dropdown.open + .dd-fondo{display:block;position:fixed;inset:0;z-index:1190;background:rgba(0,0,0,.65)}
+  .dd-cab{padding:18px;border-radius:18px;gap:8px 14px}
+  .dd-cab .user-av{width:56px;height:56px;font-size:21px}
+  .dd-quien strong{font-size:18px}
+  .dd-quien .role-badge{font-size:12px}
+  .dd-dato{font-size:14px}
+  .dd-item{gap:14px;padding:10px;font-size:16px}
+  .dd-ico{width:44px;height:44px;border-radius:13px}
+  .dd-ico svg{width:20px;height:20px}
+  .dd-txt small{font-size:13px}
 
   /* ── Inicio ── */
   .kpi-card{flex-direction:column;gap:14px;padding:16px;border-radius:16px}
