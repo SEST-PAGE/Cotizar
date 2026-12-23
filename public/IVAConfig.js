@@ -235,7 +235,7 @@ function ir(sec){
   if(pageTitle)pageTitle.style.display=sec==='notas'?'none':'';
   const tit={inicio:'Inicio',notas:'Notas',cotizaciones:'Mis Cotizaciones','nueva-cot':'Nueva Cotizaci\u00f3n',materiales:'Cat\u00e1logo de Materiales',calculadora:'Calculadora El\u00e9ctrica NEC',clientes:'Mis Clientes',categorias:'Categor\u00edas',usuarios:'Gesti\u00f3n de Usuarios',equipo:'Datos del Equipo'};
   document.getElementById('page-title').textContent=tit[sec]||sec;
-  if(sec==='cotizaciones'&&window.innerWidth>768)sSet('bq',''); // la lista se abre completa
+  if(sec==='cotizaciones'&&window.innerWidth>768){sSet('bq','');cotEstado='';} // la lista se abre completa
   closeSidebar();
   // El cambio de pesta\u00f1a (arriba) ya se ve al instante. El contenido
   // pesado de cada secci\u00f3n (listas largas, tablas) se difiere un
@@ -337,17 +337,28 @@ function pintarSaludo(){
 // En web, tocar un estado en Inicio abre Cotizaciones ya filtrada por ese estado
 function verPorEstado(estado){
   if(window.innerWidth<=768)return;
-  ir('cotizaciones');sSet('bq',estado);
-  requestAnimationFrame(filtrarCots);
+  ir('cotizaciones');
+  requestAnimationFrame(()=>filtrarEstado(estado));
+}
+// Filtro por estado de Mis Cotizaciones (solo se ve en web)
+let cotEstado='';
+function filtrarEstado(estado){cotEstado=estado;filtrarCots();}
+function renderChipsCots(){
+  const el=document.getElementById('cot-chips');if(!el)return;
+  const nombres={'':'Todas',borrador:'Borradores',enviada:'Enviadas',aprobada:'Aprobadas',rechazada:'Rechazadas',facturada:'Facturadas'};
+  el.innerHTML=Object.entries(nombres).map(([e,n])=>`<button type="button" class="${e===cotEstado?'on':''}" aria-pressed="${e===cotEstado}" onclick="filtrarEstado('${e}')">${e?`<i class="ini-seg-${e}"></i>`:''}${n}<b>${e?cots.filter(c=>c.estado===e).length:cots.length}</b></button>`).join('');
 }
 function renderRecientes(){
   const el=document.getElementById('tbl-recientes'),top=cots.slice(0,8);
   if(!top.length){el.innerHTML='<div class="empty"><div class="empty-ico" style="display:flex;justify-content:center;color:var(--t3)"><i data-lucide="file-text" style="width:36px;height:36px"></i></div><p>Sin cotizaciones a\u00fan</p><div class="ini-vacio solo-web"><span>Cuando guardes una, la ver\u00e1s aqu\u00ed con su estado y su total.</span><button type="button" class="btn btn-primary" onclick="abrirNuevaCot()"><i data-lucide="plus"></i> Crear la primera</button></div></div>';refreshIcons();return;}
   el.innerHTML=tablaCotsHTML(top,false);refreshIcons();
 }
-function filtrarCots(){const q=sGet('bq');renderCots(q?cots.filter(c=>match(`${c.numero} ${c.titulo||''} ${c.cliente_nombre||''} ${c.estado}`,q)):cots);}
+function filtrarCots(){
+  const q=sGet('bq');
+  renderCots(cots.filter(c=>(!cotEstado||c.estado===cotEstado)&&(!q||match(`${c.numero} ${c.titulo||''} ${c.cliente_nombre||''} ${c.estado}`,q))));
+}
 function renderCots(lista){
-  const el=document.getElementById('tbl-cots');
+  const el=document.getElementById('tbl-cots');renderChipsCots();
   if(!lista.length){el.innerHTML='<div class="empty"><div class="empty-ico" style="display:flex;justify-content:center;color:var(--t3)"><i data-lucide="file-text" style="width:36px;height:36px"></i></div><p>Sin cotizaciones</p></div>';refreshIcons();return;}
   el.innerHTML=tablaCotsHTML(lista,true);refreshIcons();
 }
@@ -376,7 +387,7 @@ function tablaCotsHTML(lista,acc){
 }
 async function cambiarEstado(id,estado){
   const r=await api(`quotes?id=${id}`,{method:'PUT',body:JSON.stringify({estado})});
-  if(!isErr(r)){const i=cots.findIndex(c=>c.id===id);if(i>=0)cots[i].estado=estado;actualizarContadores();toast('Estado actualizado','ok');}else toast(r.msg,'err');
+  if(!isErr(r)){const i=cots.findIndex(c=>c.id===id);if(i>=0)cots[i].estado=estado;actualizarContadores();renderChipsCots();toast('Estado actualizado','ok');}else toast(r.msg,'err');
 }
 async function eliminarCot(id,numero){
   if(!confirm(`¿Eliminar la cotización ${numero}?\nEsta acción no se puede deshacer.`))return;
@@ -385,7 +396,7 @@ async function eliminarCot(id,numero){
   cots=cots.filter(c=>c.id!==id);
   sTxt('s-cots',cots.length);
   actualizarContadores();
-  renderCots(cots);renderRecientes();
+  filtrarCots();renderRecientes();
   toast(`Cotización ${numero} eliminada`,'ok');
 }
 async function exportarPDFDirecto(id){
@@ -464,7 +475,7 @@ function renderMats(lista){
     ${adminTds}
     <td class="mt-acc"><div style="display:flex;gap:5px;align-items:center;flex-wrap:nowrap">
       <span class="mt-cot" data-mat="${m.id}">${pasoCotHTML(m.id)}</span>
-      <button type="button" class="btn btn-ok btn-sm mt-web" onclick="addItem(${m.id});ir('nueva-cot');irSubTab('cotizacion');toast('Agregado \u2713','ok')"><i data-lucide="plus" style="width:14px;height:14px"></i> Cot.</button>
+      <button type="button" class="btn btn-ok btn-sm mt-web" onclick="addItem(${m.id});ir('nueva-cot');irSubTab('cotizacion');toast('Agregado \u2713','ok')"><i data-lucide="plus" style="width:14px;height:14px"></i> Cotizar</button>
       ${isAdmin?`<button type="button" class="btn btn-ghost btn-sm" onclick="editarMat(${m.id})" title="Editar" aria-label="Editar"><i data-lucide="pencil" style="width:14px;height:14px"></i></button>`:''}
       ${isAdmin?`<button type="button" class="btn btn-danger btn-sm" onclick="eliminarMat(${m.id})" title="Eliminar" aria-label="Eliminar"><i data-lucide="trash-2" style="width:14px;height:14px"></i></button>`:''}
     </div></td>
@@ -619,13 +630,13 @@ function renderNcMats(lista){
       <td class="mt-dato" data-l="Margen"><span style="font-size:12px;font-weight:700;color:${margenColor}">${margen}%</span></td>`:'';
     return`<tr style="${added?'background:rgba(34,197,94,.06);':''}">
     <td class="mt-cod"><span style="font-family:'DM Mono',monospace;font-size:12px;color:var(--acc)">${esc(m.codigo)}</span></td>
-    <td class="mt-nom" style="font-weight:500">${q?resaltar(m.nombre,q):esc(m.nombre)}${added?` <span class="mt-web" style="display:inline-flex;align-items:center;gap:3px;background:rgba(34,197,94,.15);border:1px solid rgba(34,197,94,.3);color:var(--ok);font-size:10px;font-weight:700;padding:1px 6px;border-radius:99px;vertical-align:middle;margin-left:4px"><i data-lucide="check" style="width:10px;height:10px;stroke-width:3"></i> EN COT.</span>`:''}</td>
+    <td class="mt-nom" style="font-weight:500">${q?resaltar(m.nombre,q):esc(m.nombre)}</td>
     <td class="mt-cat"><span style="font-size:12px;color:var(--t3)">${esc(m.categoria_nombre||'\u2014')}</span></td>
     <td class="mt-uni" style="color:var(--t3);font-size:12px">${esc(m.unidad)}</td>
     ${adminTds}
     <td class="mt-venta" style="font-family:'DM Mono',monospace;font-weight:700;color:var(--acc)">$${parseFloat(m.precio_venta).toFixed(2)}</td>
     <td class="mt-acc"><span class="mt-cot">${pasoCotHTML(m.id)}</span>${added
-      ?`<div class="mt-web" style="display:flex;gap:5px"><button type="button" class="btn btn-ok btn-sm" onclick="addItem(${m.id});toast('+1 unidad \u2713','ok')"><i data-lucide="plus" style="width:14px;height:14px"></i> +1</button><button type="button" class="btn btn-danger btn-sm" onclick="quitarItemPorMatId(${m.id});toast('Quitado','ok')" title="Quitar"><i data-lucide="x" style="width:13px;height:13px"></i></button></div>`
+      ?`<span class="paso-web mt-web"><button type="button" aria-label="Quitar uno" onclick="pasoCot(${m.id},-1)">−</button><b>${cotItems.find(i=>i.material_id===m.id).cantidad}</b><button type="button" aria-label="Agregar uno" onclick="pasoCot(${m.id},1)">+</button></span>`
       :`<button type="button" class="btn btn-ok btn-sm mt-web" onclick="addItem(${m.id});toast('Agregado \u2713','ok')"><i data-lucide="plus" style="width:14px;height:14px"></i> Agregar</button>`
     }</td>
   </tr>`;}).join('')}</tbody></table>`;
@@ -856,6 +867,12 @@ function calcTotals(){
   sTxt('nc-t-iva',`$${ivaVal.toFixed(2)}`);sTxt('nc-t-total',`$${total.toFixed(2)}`);
   const dl=document.getElementById('nc-t-desc-lbl');if(dl)dl.textContent=`Descuento (${desc}%)`;
   const il=document.getElementById('nc-t-iva-lbl');if(il)il.textContent=textoResumenIva(todos,desc,ivaVal,net);
+  // Barra bajo la Base de Materiales (solo se ve en web)
+  const barra=document.getElementById('nc-barra'),n=cotItems.length;
+  if(barra){
+    barra.hidden=!n;
+    barra.innerHTML=`<span><b>${n} ${n===1?'material':'materiales'}</b> en la cotización</span><strong>$${total.toFixed(2)}</strong><button type="button" class="btn btn-primary" onclick="irSubTab('cotizacion');window.scrollTo(0,0)">Ver cotización</button>`;
+  }
 }
 
 /* Vista previa */
@@ -1926,6 +1943,8 @@ function abrirEditarPerfil(){
   if(s('perfil-ruc'))s('perfil-ruc').value=usuario?.ruc||'';
   if(s('perfil-direccion'))s('perfil-direccion').value=usuario?.direccion||'';
   if(s('perfil-telefono'))s('perfil-telefono').value=usuario?.telefono||'';
+  sTxt('perfil-cab-nombre',`${usuario?.nombre||''} ${usuario?.apellido||''}`.trim());
+  const rolEl=document.getElementById('perfil-cab-rol');if(rolEl)rolEl.innerHTML=rolIconHTML(usuario||{});
   const errEl=document.getElementById('perfil-err');
   if(errEl){errEl.textContent='';errEl.classList.remove('show');}
   openModal('m-perfil');
@@ -1984,11 +2003,16 @@ function renderCatsAdmin(){
   const el=document.getElementById('tbl-cats-admin');if(!el)return;
   if(!cats.length){el.innerHTML='<div class="empty"><p>Sin categor\u00edas</p></div>';return;}
   el.innerHTML=`${contadorHTML(cats.length,'categoría','categorías')}<table class="tc tc-cat"><thead><tr><th>Nombre</th><th>Descripci\u00f3n</th><th>Materiales</th></tr></thead>
-  <tbody>${cats.map(c=>`<tr>
+  <tbody>${cats.map(c=>`<tr onclick="verCategoria(${c.id})">
     <td class="tc-tit" style="font-weight:600">${esc(c.nombre)}</td>
     <td class="tc-sub" style="color:var(--t3)">${esc(c.descripcion||'\u2014')}</td>
     <td class="tc-num" style="color:var(--t3);font-size:12px">${mats.filter(m=>m.categoria_id===c.id).length} materiales</td>
   </tr>`).join('')}</tbody></table>`;
+}
+// En web, tocar una categoría muestra sus materiales
+function verCategoria(id){
+  if(window.innerWidth<=768)return;
+  sSet('bm','');sSet('bm-cat',id);ir('materiales');
 }
 function abrirModalCat(){
   sSet('cat-nombre','');sSet('cat-desc','');

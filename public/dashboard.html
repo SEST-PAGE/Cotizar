@@ -13,7 +13,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600;9..40,700&family=DM+Mono:wght@400;500&display=swap"
     rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=1.1.8" />
+  <link rel="stylesheet" href="style.css?v=1.1.9" />
   <script src="/vendor/lucide-0.460.0.min.js"></script>
   <script src="/vendor/html2pdf-0.10.1.bundle.min.js"></script>
   <script src="/vendor/jspdf-2.5.1.umd.min.js"></script>
@@ -384,6 +384,7 @@
               </button>
             </div>
           </div>
+          <div class="cot-chips solo-web" id="cot-chips"></div>
           <div class="tbl-wrap" id="tbl-cots">
             <div class="loading">
               <div class="spin"></div>
@@ -469,6 +470,7 @@
               </div>
             </div>
           </div>
+          <div class="nc-barra solo-web" id="nc-barra" hidden></div>
         </div>
 
         <!-- TAB 2 -->
@@ -1224,7 +1226,11 @@
 
       <!-- EQUIPO (datos compartidos) -->
       <div class="sec" id="sec-equipo">
-        <div class="card" style="margin-bottom: 16px">
+        <div class="pag-cab solo-web">
+          <h1>Datos del equipo</h1>
+          <p>Elige qué compartes y con quiénes. Solo las personas que elijas verán tu información.</p>
+        </div>
+        <div class="card eq-prefs" style="margin-bottom: 16px">
           <div class="card-head">
             <div class="card-title" style="display: flex; align-items: center; gap: 8px">
               <i data-lucide="users-2" style="
@@ -1905,7 +1911,14 @@
         </button>
       </div>
       <div class="modal-body" style="padding-top: 20px">
-        <div class="modal-perfil-av" id="perfil-av-big">?</div>
+        <div class="perfil-cab">
+          <div class="modal-perfil-av" id="perfil-av-big">?</div>
+          <div class="solo-web">
+            <b id="perfil-cab-nombre"></b>
+            <span id="perfil-cab-rol"></span>
+          </div>
+        </div>
+        <div class="perfil-sep solo-web">Tus datos</div>
         <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px">
           <div class="fld">
             <label>Nombre *</label><input id="perfil-nombre" placeholder="Tu nombre" />
@@ -1924,7 +1937,7 @@
           <input id="perfil-email" placeholder="correo@ejemplo.com" type="email" autocomplete="email" />
           <div style="font-size: 11px; color: var(--t3); margin-top: 4px">Con este correo inicias sesión.</div>
         </div>
-        <div style="margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--bdr, #ccc);
+        <div class="perfil-sep" style="margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--bdr, #ccc);
             font-size: 12px; font-weight: 700; letter-spacing: .08em;
             text-transform: uppercase; color: var(--t2, #888)">
            Datos de la empresa
@@ -1966,7 +1979,7 @@
   <script src="Cables.js?v=1.1.0"></script>
   <script src="Protecciones.js?v=1.0.0"></script>
   <script src="Tuberias.js?v=1.0.0"></script>
-  <script src="IVAConfig.js?v=1.1.24"></script>
+  <script src="IVAConfig.js?v=1.1.25"></script>
   <!-- MODAL: Cálculos guardados de cables, protecciones y tuberías -->
   <div class="modal-bg" id="m-calc">
     <div class="modal">
