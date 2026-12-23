@@ -1,12 +1,12 @@
 // ══════════════════════════════════════════════════════════════
-//  SEST · Service Worker  v1.5
+//  SEST · Service Worker  v1.6
 //  Estrategia:
 //    • Assets estáticos  → Cache First  (rápido, offline OK)
 //    • Llamadas /api/*   → SOLO red (nunca se cachean: contienen datos privados de cada usuario)
 //    • Resto             → Network First con fallback a cache
 // ══════════════════════════════════════════════════════════════
 
-const CACHE_NAME   = 'sest-v1.5';
+const CACHE_NAME   = 'sest-v1.6';
 // Sin .html: Cloudflare redirige /dashboard.html y una respuesta redirigida no sirve para abrir una página
 const OFFLINE_PAGE = '/dashboard';
 
@@ -36,11 +36,11 @@ const PRECACHE_ASSETS = [
 self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(CACHE_NAME).then(cache => {
-      return cache.addAll(
-        PRECACHE_ASSETS.map(url => new Request(url, { cache: 'reload' }))
+      // Uno por uno: si alguno falla no se pierden los demás
+      return Promise.allSettled(
+        PRECACHE_ASSETS.map(url => cache.add(new Request(url, { cache: 'reload' })))
       );
     }).then(() => self.skipWaiting())
-     .catch(() => self.skipWaiting()) // si falla precache, no bloquear
   );
 });
 
@@ -87,7 +87,7 @@ self.addEventListener('fetch', event => {
   }
 
   // ── HTML y resto → Network First con fallback ─────────────
-  event.respondWith(networkFirstWithFallback(request));
+  event.respondWith(networkFirstWithFallback(request, event));
 });
 
 // ─────────────────────────────────────────────────────────────
@@ -131,14 +131,20 @@ async function networkOnly(request) {
 }
 
 /** Network First con fallback a página offline para navegación */
-async function networkFirstWithFallback(request) {
-  try {
-    const response = await fetch(request);
+async function networkFirstWithFallback(request, event) {
+  const deRed = fetch(request).then(async response => {
     if (response && response.status === 200) {
       const cache = await caches.open(CACHE_NAME);
-      cache.put(request, response.clone());
+      await cache.put(request, response.clone());
     }
     return response;
+  });
+  event.waitUntil(deRed.catch(() => {}));
+  try {
+    // Con señal muy débil no se espera más de 5 s si ya hay copia
+    const cached = await caches.match(request);
+    if (!cached) return await deRed;
+    return await Promise.race([deRed, new Promise(ok => setTimeout(() => ok(cached.clone()), 5000))]);
   } catch {
     const cached = await caches.match(request);
     if (cached) return cached;

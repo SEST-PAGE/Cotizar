@@ -6465,6 +6465,10 @@ function ensureSchema(sql) {
         sql`CREATE TABLE IF NOT EXISTS password_resets (
               usuario_id INTEGER PRIMARY KEY REFERENCES usuarios(id) ON DELETE CASCADE, codigo_hash TEXT NOT NULL,
               expira_en TIMESTAMPTZ NOT NULL, intentos INTEGER NOT NULL DEFAULT 0)`,
+        // Altas ya atendidas: la app puede reenviar una si se cortó la señal antes de recibir la respuesta
+        sql`CREATE TABLE IF NOT EXISTS operaciones (
+              usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE, clave VARCHAR(40) NOT NULL,
+              estado INTEGER, respuesta JSONB, creado_en TIMESTAMPTZ DEFAULT NOW(), PRIMARY KEY (usuario_id, clave))`,
         // Numeración de cotizaciones sin colisiones
         sql`CREATE SEQUENCE IF NOT EXISTS cotizacion_seq`
       ];
@@ -6518,6 +6522,30 @@ async function getUser(request, env) {
   }
 }
 var DUMMY_HASH = `pbkdf2:${"00".repeat(16)}:${"00".repeat(32)}`;
+async function unaVez(request, sql, user, crear) {
+  const clave = request.headers.get("x-operacion");
+  if (!clave || !/^[\w-]{8,40}$/.test(clave)) return crear();
+  const mia = await sql`
+    INSERT INTO operaciones(usuario_id,clave) VALUES(${user.id},${clave})
+    ON CONFLICT (usuario_id,clave) DO UPDATE SET creado_en=NOW()
+      WHERE operaciones.estado IS NULL AND operaciones.creado_en < NOW() - INTERVAL '2 minutes'
+    RETURNING clave`;
+  if (!mia.length) {
+    const [o] = await sql`SELECT estado, respuesta FROM operaciones WHERE usuario_id=${user.id} AND clave=${clave}`;
+    return o?.estado ? json(o.respuesta, o.estado) : json({ error: "La operaci\xF3n sigue en proceso" }, 429);
+  }
+  let res;
+  try {
+    res = await crear();
+  } finally {
+    if (!res?.ok) await sql`DELETE FROM operaciones WHERE usuario_id=${user.id} AND clave=${clave}`;
+  }
+  if (res.ok) {
+    await sql`UPDATE operaciones SET estado=${res.status}, respuesta=${await res.clone().text()}::jsonb WHERE usuario_id=${user.id} AND clave=${clave}`;
+    if (Math.random() < 0.02) await sql`DELETE FROM operaciones WHERE creado_en < NOW() - INTERVAL '60 days'`;
+  }
+  return res;
+}
 function text(v2, max, label = "Campo") {
   if (v2 == null) return "";
   const s = String(v2).trim();
@@ -6649,7 +6677,22 @@ async function onRequest({ request, env }) {
     const url = new URL(request.url);
     const id = url.searchParams.get("id");
     if (request.method === "GET") {
-      if (url.searchParams.get("equipo") === "1") {
+      if (url.searchParams.get("completo") === "1") {
+        return json((await sql`
+          SELECT c.*, cl.nombre AS cliente_nombre, cl.empresa AS cliente_empresa, cl.email AS cliente_email,
+            cl.telefono AS cliente_telefono, cl.ruc_cedula AS cliente_ruc, cl.direccion AS cliente_direccion,
+            u.nombre AS usuario_nombre, COALESCE(i.items,'[]'::jsonb) AS items
+          FROM cotizaciones c LEFT JOIN clientes cl ON c.cliente_id=cl.id JOIN usuarios u ON c.usuario_id=u.id
+          LEFT JOIN LATERAL (
+            SELECT jsonb_agg(to_jsonb(ci) || jsonb_build_object('codigo',m.codigo,'material_nombre',m.nombre,'material_unidad',m.unidad) ORDER BY ci.id) AS items
+            FROM cotizacion_items ci LEFT JOIN materiales m ON ci.material_id=m.id WHERE ci.cotizacion_id=c.id) i ON true
+          WHERE c.usuario_id=${user.id} OR (u.activo=true
+            AND (COALESCE(u.compartir_cotizaciones,false)=true OR COALESCE(u.compartir_datos,false)=true)
+            AND (jsonb_array_length(COALESCE(u.compartir_con,'[]'::jsonb))=0
+                 OR u.compartir_con @> ${JSON.stringify([user.id])}::jsonb))
+          ORDER BY (c.usuario_id=${user.id}) DESC, c.creado_en DESC LIMIT 1000`).map((c) => c.usuario_id === user.id ? c : { ...c, _compartida: true }));
+      }
+      if (url.searchParams.get("equipo") === "1" && !id) {
         const rows = await sql`
           SELECT c.id,c.numero,c.titulo,c.estado,c.total,c.subtotal,c.iva_valor,c.descuento_valor,c.creado_en,
             cl.nombre AS cliente_nombre, cl.empresa AS cliente_empresa, u.nombre AS usuario_nombre
@@ -6698,7 +6741,7 @@ async function onRequest({ request, env }) {
         FROM cotizaciones c LEFT JOIN clientes cl ON c.cliente_id=cl.id
         WHERE c.usuario_id=${user.id} ORDER BY c.creado_en DESC LIMIT 500`);
     }
-    if (request.method === "POST") {
+    if (request.method === "POST") return await unaVez(request, sql, user, async () => {
       const b = await parseBody(request);
       const titulo = text(b.titulo, 200, "T\xEDtulo");
       if (!titulo) return json({ error: "El t\xEDtulo es requerido" }, 400);
@@ -6710,13 +6753,16 @@ async function onRequest({ request, env }) {
       const validez = Math.trunc(toNum(b.validez_dias, 1, 3650, 30));
       const cliId = await resolverCliente(sql, user, b.cliente_id);
       const t = totales(items, dp, ivaDef);
+      const numero = /^COT-\d{6}-M[A-Z0-9]{5}$/.test(b.numero) ? b.numero : null;
+      const hecha = numero ? Date.parse(b.creado_en) : NaN;
+      const creado = hecha <= Date.now() && hecha > Date.now() - 180 * 864e5 ? new Date(hecha).toISOString() : null;
       const r = await sql`
         WITH c AS (
           INSERT INTO cotizaciones(numero,cliente_id,usuario_id,titulo,descripcion,estado,subtotal,descuento_pct,
-                                   descuento_valor,iva_pct,iva_valor,total,notas,validez_dias)
-          VALUES('COT-'||to_char(NOW(),'YYYYMM')||'-'||lpad(nextval('cotizacion_seq')::text,6,'0'),
+                                   descuento_valor,iva_pct,iva_valor,total,notas,validez_dias,creado_en)
+          VALUES(COALESCE(${numero}::text,'COT-'||to_char(NOW(),'YYYYMM')||'-'||lpad(nextval('cotizacion_seq')::text,6,'0')),
                  ${cliId},${user.id},${titulo},${descripcion},'borrador',${t.sub},${dp},${t.dv},${t.ip},${t.iv},
-                 ${t.total},${notas},${validez})
+                 ${t.total},${notas},${validez},COALESCE(${creado}::timestamptz,NOW()))
           RETURNING *),
         i AS (
           INSERT INTO cotizacion_items(cotizacion_id,material_id,descripcion,cantidad,unidad,precio_unitario,descuento_pct,iva_pct)
@@ -6726,7 +6772,7 @@ async function onRequest({ request, env }) {
           RETURNING 1)
         SELECT * FROM c`;
       return json(r[0], 201);
-    }
+    });
     if (request.method === "PUT") {
       const qid = needInt(id, "ID requerido");
       const own = await sql`SELECT id FROM cotizaciones WHERE id=${qid} AND usuario_id=${user.id}`;

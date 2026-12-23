@@ -6465,6 +6465,10 @@ function ensureSchema(sql) {
         sql`CREATE TABLE IF NOT EXISTS password_resets (
               usuario_id INTEGER PRIMARY KEY REFERENCES usuarios(id) ON DELETE CASCADE, codigo_hash TEXT NOT NULL,
               expira_en TIMESTAMPTZ NOT NULL, intentos INTEGER NOT NULL DEFAULT 0)`,
+        // Altas ya atendidas: la app puede reenviar una si se cortó la señal antes de recibir la respuesta
+        sql`CREATE TABLE IF NOT EXISTS operaciones (
+              usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE, clave VARCHAR(40) NOT NULL,
+              estado INTEGER, respuesta JSONB, creado_en TIMESTAMPTZ DEFAULT NOW(), PRIMARY KEY (usuario_id, clave))`,
         // Numeración de cotizaciones sin colisiones
         sql`CREATE SEQUENCE IF NOT EXISTS cotizacion_seq`
       ];
@@ -6518,6 +6522,30 @@ async function getUser(request, env) {
   }
 }
 var DUMMY_HASH = `pbkdf2:${"00".repeat(16)}:${"00".repeat(32)}`;
+async function unaVez(request, sql, user, crear) {
+  const clave = request.headers.get("x-operacion");
+  if (!clave || !/^[\w-]{8,40}$/.test(clave)) return crear();
+  const mia = await sql`
+    INSERT INTO operaciones(usuario_id,clave) VALUES(${user.id},${clave})
+    ON CONFLICT (usuario_id,clave) DO UPDATE SET creado_en=NOW()
+      WHERE operaciones.estado IS NULL AND operaciones.creado_en < NOW() - INTERVAL '2 minutes'
+    RETURNING clave`;
+  if (!mia.length) {
+    const [o] = await sql`SELECT estado, respuesta FROM operaciones WHERE usuario_id=${user.id} AND clave=${clave}`;
+    return o?.estado ? json(o.respuesta, o.estado) : json({ error: "La operaci\xF3n sigue en proceso" }, 429);
+  }
+  let res;
+  try {
+    res = await crear();
+  } finally {
+    if (!res?.ok) await sql`DELETE FROM operaciones WHERE usuario_id=${user.id} AND clave=${clave}`;
+  }
+  if (res.ok) {
+    await sql`UPDATE operaciones SET estado=${res.status}, respuesta=${await res.clone().text()}::jsonb WHERE usuario_id=${user.id} AND clave=${clave}`;
+    if (Math.random() < 0.02) await sql`DELETE FROM operaciones WHERE creado_en < NOW() - INTERVAL '60 days'`;
+  }
+  return res;
+}
 function text(v2, max, label = "Campo") {
   if (v2 == null) return "";
   const s = String(v2).trim();
@@ -6565,7 +6593,7 @@ async function onRequest({ request, env }) {
     if (!user) return json({ error: "No autorizado" }, 401);
     const sql = getDb(env);
     if (request.method === "GET") return json(await sql`SELECT * FROM categorias ORDER BY nombre ASC`);
-    if (request.method === "POST") {
+    if (request.method === "POST") return await unaVez(request, sql, user, async () => {
       if (!user.isAdmin) return json({ error: "Solo administradores pueden crear categor\xEDas" }, 403);
       const b = await parseBody(request);
       const nombre = text(b.nombre, 100, "Nombre");
@@ -6575,7 +6603,7 @@ async function onRequest({ request, env }) {
                           ON CONFLICT (nombre) DO NOTHING RETURNING *`;
       if (!r.length) return json({ error: "Ya existe una categor\xEDa con ese nombre" }, 400);
       return json(r[0], 201);
-    }
+    });
     return json({ error: "M\xE9todo no permitido" }, 405);
   } catch (err) {
     return fail("categories", err);

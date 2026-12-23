@@ -1968,14 +1968,14 @@
   <div id="bal-impresion"></div>
   <div id="pdf-template"></div>
   <div id="toast"></div>
-  <script src="offline-sync.js?v=1.0.1"></script>
+  <script src="offline-sync.js?v=1.1.0"></script>
   <script src="PdfComun.js?v=1.0.0"></script>
   <script src="BalanceCargas.js?v=1.6.2"></script>
   <script src="CalcComun.js?v=1.1.0"></script>
   <script src="Cables.js?v=1.1.0"></script>
   <script src="Protecciones.js?v=1.0.0"></script>
   <script src="Tuberias.js?v=1.0.0"></script>
-  <script src="IVAConfig.js?v=1.1.30"></script>
+  <script src="IVAConfig.js?v=1.1.31"></script>
   <!-- MODAL: Cálculos guardados de cables, protecciones y tuberías -->
   <div class="modal-bg" id="m-calc">
     <div class="modal">
@@ -2114,6 +2114,7 @@
     }
     // Indicador de estado de red
     (function () {
+      if (window.Capacitor?.isNativePlatform?.()) return; // en la app lo muestra offline-sync.js
       function mostrarEstadoRed() {
         const online = navigator.onLine;
         let banner = document.getElementById("sw-offline-banner");

@@ -1,4 +1,4 @@
-import { getDb, getUser, json, cors204, parseBody, fail, text, needInt, isEmail, HttpError } from '../_lib/helpers.js';
+import { getDb, unaVez, getUser, json, cors204, parseBody, fail, text, needInt, isEmail, HttpError } from '../_lib/helpers.js';
 
 function campos(b) {
   const nombre = text(b.nombre, 150, 'Nombre');
@@ -33,14 +33,14 @@ export async function onRequest({ request, env }) {
       }
       return json(await sql`SELECT * FROM clientes WHERE usuario_id=${user.id} ORDER BY nombre ASC LIMIT 500`);
     }
-    if (request.method === 'POST') {
+    if (request.method === 'POST') return await unaVez(request, sql, user, async () => {
       const c = campos(await parseBody(request));
       const r = await sql`
         INSERT INTO clientes(nombre,empresa,email,telefono,direccion,ruc_cedula,notas,usuario_id)
         VALUES(${c.nombre},${c.empresa},${c.email},${c.telefono},${c.direccion},${c.ruc_cedula},${c.notas},${user.id})
         RETURNING *`;
       return json(r[0], 201);
-    }
+    });
     if (request.method === 'PUT') {
       const cid = needInt(id, 'ID requerido');
       const c = campos(await parseBody(request));

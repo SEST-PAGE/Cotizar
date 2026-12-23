@@ -1,4 +1,4 @@
-import { getDb, getUser, json, cors204, parseBody, fail, text, toInt, toNum, needInt, HttpError } from '../_lib/helpers.js';
+import { getDb, unaVez, getUser, json, cors204, parseBody, fail, text, toInt, toNum, needInt, HttpError } from '../_lib/helpers.js';
 
 const sinCosto = (m) => { const { precio_costo, margen_ganancia, ...resto } = m; return resto; };
 
@@ -29,7 +29,7 @@ export async function onRequest({ request, env }) {
       const q = (url.searchParams.get('q') || '').trim().slice(0, 100);
       const pat = q ? `%${q.replace(/[\\%_]/g, '\\$&')}%` : null;   // escapa comodines LIKE
       const cat = toInt(url.searchParams.get('categoria'));
-      const limit = Math.min(500, Math.max(1, toInt(url.searchParams.get('limit')) || 200));
+      const limit = Math.min(2000, Math.max(1, toInt(url.searchParams.get('limit')) || 2000));
       const page = Math.min(100000, toInt(url.searchParams.get('page')) || 1);
       const off = (page - 1) * limit;
       const mats = await sql`
@@ -47,7 +47,7 @@ export async function onRequest({ request, env }) {
     // Crear / editar / eliminar: solo administradores
     if (!user.isAdmin) return json({ error: 'Solo los administradores pueden modificar materiales' }, 403);
 
-    if (request.method === 'POST') {
+    if (request.method === 'POST') return await unaVez(request, sql, user, async () => {
       const b = await parseBody(request);
       const codigo = text(b.codigo, 50, 'Código');
       if (!codigo || b.precio_venta === undefined) return json({ error: 'Código, nombre y precio son requeridos' }, 400);
@@ -57,7 +57,7 @@ export async function onRequest({ request, env }) {
         VALUES(${codigo},${c.nombre},${c.descripcion},${c.categoria_id},${c.unidad},${c.precio_costo},${c.precio_venta},${c.stock})
         RETURNING *`;
       return json(r[0], 201);
-    }
+    });
     if (request.method === 'PUT') {
       const mid = needInt(id, 'ID requerido');
       const c = campos(await parseBody(request));

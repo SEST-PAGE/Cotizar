@@ -6465,6 +6465,10 @@ function ensureSchema(sql) {
         sql`CREATE TABLE IF NOT EXISTS password_resets (
               usuario_id INTEGER PRIMARY KEY REFERENCES usuarios(id) ON DELETE CASCADE, codigo_hash TEXT NOT NULL,
               expira_en TIMESTAMPTZ NOT NULL, intentos INTEGER NOT NULL DEFAULT 0)`,
+        // Altas ya atendidas: la app puede reenviar una si se cortó la señal antes de recibir la respuesta
+        sql`CREATE TABLE IF NOT EXISTS operaciones (
+              usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE, clave VARCHAR(40) NOT NULL,
+              estado INTEGER, respuesta JSONB, creado_en TIMESTAMPTZ DEFAULT NOW(), PRIMARY KEY (usuario_id, clave))`,
         // Numeración de cotizaciones sin colisiones
         sql`CREATE SEQUENCE IF NOT EXISTS cotizacion_seq`
       ];
@@ -6518,6 +6522,30 @@ async function getUser(request, env) {
   }
 }
 var DUMMY_HASH = `pbkdf2:${"00".repeat(16)}:${"00".repeat(32)}`;
+async function unaVez(request, sql, user, crear) {
+  const clave = request.headers.get("x-operacion");
+  if (!clave || !/^[\w-]{8,40}$/.test(clave)) return crear();
+  const mia = await sql`
+    INSERT INTO operaciones(usuario_id,clave) VALUES(${user.id},${clave})
+    ON CONFLICT (usuario_id,clave) DO UPDATE SET creado_en=NOW()
+      WHERE operaciones.estado IS NULL AND operaciones.creado_en < NOW() - INTERVAL '2 minutes'
+    RETURNING clave`;
+  if (!mia.length) {
+    const [o] = await sql`SELECT estado, respuesta FROM operaciones WHERE usuario_id=${user.id} AND clave=${clave}`;
+    return o?.estado ? json(o.respuesta, o.estado) : json({ error: "La operaci\xF3n sigue en proceso" }, 429);
+  }
+  let res;
+  try {
+    res = await crear();
+  } finally {
+    if (!res?.ok) await sql`DELETE FROM operaciones WHERE usuario_id=${user.id} AND clave=${clave}`;
+  }
+  if (res.ok) {
+    await sql`UPDATE operaciones SET estado=${res.status}, respuesta=${await res.clone().text()}::jsonb WHERE usuario_id=${user.id} AND clave=${clave}`;
+    if (Math.random() < 0.02) await sql`DELETE FROM operaciones WHERE creado_en < NOW() - INTERVAL '60 days'`;
+  }
+  return res;
+}
 function text(v2, max, label = "Campo") {
   if (v2 == null) return "";
   const s = String(v2).trim();
@@ -6605,11 +6633,13 @@ async function onRequestPost({ env, request }) {
     const fecha = limpiarFecha(b.fecha);
     const meta = limpiarMeta(b.meta);
     const sql = getDb(env);
-    const [nota] = await sql`
-      INSERT INTO notes (user_id, titulo, contenido, fecha, meta)
-      VALUES (${user.id}, ${titulo}, ${contenido}, ${fecha}, ${meta}::jsonb)
-      RETURNING id, titulo, contenido, fecha, creado_en, updated_at, COALESCE(meta,'{}'::jsonb) AS meta`;
-    return json(nota, 201);
+    return await unaVez(request, sql, user, async () => {
+      const [nota] = await sql`
+        INSERT INTO notes (user_id, titulo, contenido, fecha, meta)
+        VALUES (${user.id}, ${titulo}, ${contenido}, ${fecha}, ${meta}::jsonb)
+        RETURNING id, titulo, contenido, fecha, creado_en, updated_at, COALESCE(meta,'{}'::jsonb) AS meta`;
+      return json(nota, 201);
+    });
   } catch (e) {
     return fail("notes POST", e);
   }

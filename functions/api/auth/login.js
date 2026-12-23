@@ -6380,6 +6380,10 @@ function ensureSchema(sql) {
         sql`CREATE TABLE IF NOT EXISTS password_resets (
               usuario_id INTEGER PRIMARY KEY REFERENCES usuarios(id) ON DELETE CASCADE, codigo_hash TEXT NOT NULL,
               expira_en TIMESTAMPTZ NOT NULL, intentos INTEGER NOT NULL DEFAULT 0)`,
+        // Altas ya atendidas: la app puede reenviar una si se cortó la señal antes de recibir la respuesta
+        sql`CREATE TABLE IF NOT EXISTS operaciones (
+              usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE, clave VARCHAR(40) NOT NULL,
+              estado INTEGER, respuesta JSONB, creado_en TIMESTAMPTZ DEFAULT NOW(), PRIMARY KEY (usuario_id, clave))`,
         // Numeración de cotizaciones sin colisiones
         sql`CREATE SEQUENCE IF NOT EXISTS cotizacion_seq`
       ];

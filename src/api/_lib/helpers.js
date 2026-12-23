@@ -51,6 +51,10 @@ export function ensureSchema(sql) {
         sql`CREATE TABLE IF NOT EXISTS password_resets (
               usuario_id INTEGER PRIMARY KEY REFERENCES usuarios(id) ON DELETE CASCADE, codigo_hash TEXT NOT NULL,
               expira_en TIMESTAMPTZ NOT NULL, intentos INTEGER NOT NULL DEFAULT 0)`,
+        // Altas ya atendidas: la app puede reenviar una si se cortó la señal antes de recibir la respuesta
+        sql`CREATE TABLE IF NOT EXISTS operaciones (
+              usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE, clave VARCHAR(40) NOT NULL,
+              estado INTEGER, respuesta JSONB, creado_en TIMESTAMPTZ DEFAULT NOW(), PRIMARY KEY (usuario_id, clave))`,
         // Numeración de cotizaciones sin colisiones
         sql`CREATE SEQUENCE IF NOT EXISTS cotizacion_seq`,
       ];
@@ -156,6 +160,32 @@ export async function recordAttempt(sql, ...claves) {
 }
 export async function clearAttempts(sql, clave) {
   await sql`DELETE FROM login_attempts WHERE clave=${clave}`;
+}
+
+// ── Altas sin repetir ────────────────────────────────────────
+// Con la cabecera X-Operacion, la misma alta enviada dos veces se guarda una sola vez.
+export async function unaVez(request, sql, user, crear) {
+  const clave = request.headers.get('x-operacion');
+  if (!clave || !/^[\w-]{8,40}$/.test(clave)) return crear();
+  // Se reserva antes de guardar; una reserva sin terminar se puede retomar a los 2 minutos
+  const mia = await sql`
+    INSERT INTO operaciones(usuario_id,clave) VALUES(${user.id},${clave})
+    ON CONFLICT (usuario_id,clave) DO UPDATE SET creado_en=NOW()
+      WHERE operaciones.estado IS NULL AND operaciones.creado_en < NOW() - INTERVAL '2 minutes'
+    RETURNING clave`;
+  if (!mia.length) {
+    const [o] = await sql`SELECT estado, respuesta FROM operaciones WHERE usuario_id=${user.id} AND clave=${clave}`;
+    return o?.estado ? json(o.respuesta, o.estado) : json({ error: 'La operación sigue en proceso' }, 429);
+  }
+  let res;
+  try { res = await crear(); } finally {
+    if (!res?.ok) await sql`DELETE FROM operaciones WHERE usuario_id=${user.id} AND clave=${clave}`;
+  }
+  if (res.ok) {
+    await sql`UPDATE operaciones SET estado=${res.status}, respuesta=${await res.clone().text()}::jsonb WHERE usuario_id=${user.id} AND clave=${clave}`;
+    if (Math.random() < 0.02) await sql`DELETE FROM operaciones WHERE creado_en < NOW() - INTERVAL '60 days'`;
+  }
+  return res;
 }
 
 // ── Validación de entradas ───────────────────────────────────

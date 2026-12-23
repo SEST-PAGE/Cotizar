@@ -281,7 +281,7 @@ function irSubTab(tab){
 async function api(ep,opts={}){
   try{
     const r=await fetch(`${API}/api/${ep}`,{...opts,headers:{'Content-Type':'application/json','Authorization':'Bearer '+token,...(opts.headers||{})}});
-    if(r.status===401){logout();return null;}
+    if(r.status===401){salir();return null;}
     const d=await r.json();
     if(!r.ok)return{_err:true,msg:d.error||'Error del servidor'};
     return d;
@@ -1001,7 +1001,6 @@ async function guardarCot(){
   setBL('btn-guardar-top',false,'Guardar');
   setBL('btn-guardar-cot',false,'Guardar Cotizaci\u00f3n');
   if(isErr(r)){toast(r.msg,'err');return;}
-  if(r.offline)r.total=totalesCot(todos,descPct).total; // guardada en el celular: el servidor aún no la calculó
   cotFirmaGuardada=firmaEnviada;
   if(cotEditandoId){
     const i=cots.findIndex(c=>c.id===cotEditandoId);
@@ -1720,7 +1719,11 @@ async function guardarPerfil(){
   closeModal('m-perfil');
   toast('✨ Perfil guardado correctamente','ok');
 }
-function logout(){localStorage.clear();location.href='/';}
+function salir(){localStorage.clear();location.href='/';}
+async function logout(){
+  if(window.sestCerrarSesion&&!(await sestCerrarSesion()))return; // app: avisa si hay cambios sin enviar
+  salir();
+}
 
 document.querySelectorAll('.modal-bg').forEach(bg=>bg.addEventListener('click',e=>{if(e.target===bg)bg.classList.remove('on');}));
 document.addEventListener('click',e=>{

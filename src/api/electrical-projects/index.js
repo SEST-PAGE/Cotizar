@@ -1,4 +1,4 @@
-import { getDb, getUser, json, cors204, parseBody, fail, text, needInt, HttpError } from '../_lib/helpers.js';
+import { getDb, unaVez, getUser, json, cors204, parseBody, fail, text, needInt, HttpError } from '../_lib/helpers.js';
 
 function campos(b) {
   const nombre = text(b.nombre, 200, 'Nombre');
@@ -32,7 +32,7 @@ export async function onRequest({ request, env }) {
                created_at AS "createdAt", updated_at AS "updatedAt"
         FROM electrical_projects WHERE user_id=${user.id} ORDER BY updated_at DESC LIMIT 500`);
     }
-    if (request.method === 'POST') {
+    if (request.method === 'POST') return await unaVez(request, sql, user, async () => {
       const c = campos(await parseBody(request));
       const r = await sql`
         INSERT INTO electrical_projects(user_id,nombre,cliente,ubicacion,tipo,temp_f,sistema,cargas)
@@ -40,7 +40,7 @@ export async function onRequest({ request, env }) {
         RETURNING id, user_id, nombre, cliente, ubicacion, tipo, temp_f, sistema, cargas,
                   created_at AS "createdAt", updated_at AS "updatedAt"`;
       return json(r[0]);
-    }
+    });
     if (request.method === 'PUT') {
       const pid = needInt(id, 'ID requerido');
       const c = campos(await parseBody(request));

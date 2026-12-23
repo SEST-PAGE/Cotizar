@@ -1,4 +1,4 @@
-import { getDb, getUser, json, cors204, parseBody, fail, text, needInt, HttpError } from '../_lib/helpers.js';
+import { getDb, unaVez, getUser, json, cors204, parseBody, fail, text, needInt, HttpError } from '../_lib/helpers.js';
 
 
 const FECHA_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -38,11 +38,13 @@ export async function onRequestPost({ env, request }) {
     const fecha = limpiarFecha(b.fecha);
     const meta = limpiarMeta(b.meta);
     const sql = getDb(env);
-    const [nota] = await sql`
-      INSERT INTO notes (user_id, titulo, contenido, fecha, meta)
-      VALUES (${user.id}, ${titulo}, ${contenido}, ${fecha}, ${meta}::jsonb)
-      RETURNING id, titulo, contenido, fecha, creado_en, updated_at, COALESCE(meta,'{}'::jsonb) AS meta`;
-    return json(nota, 201);
+    return await unaVez(request, sql, user, async () => {
+      const [nota] = await sql`
+        INSERT INTO notes (user_id, titulo, contenido, fecha, meta)
+        VALUES (${user.id}, ${titulo}, ${contenido}, ${fecha}, ${meta}::jsonb)
+        RETURNING id, titulo, contenido, fecha, creado_en, updated_at, COALESCE(meta,'{}'::jsonb) AS meta`;
+      return json(nota, 201);
+    });
   } catch (e) { return fail('notes POST', e); }
 }
 
