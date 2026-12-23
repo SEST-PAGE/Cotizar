@@ -102,38 +102,42 @@ function calcGuardados(c) {
 
 // ─── PDF ────────────────────────────────────────────────────
 // secciones: { titulo, filas: [[dato, valor]] } o { titulo, cabeza: [], filas: [[…]], marcada: índice }
+// La primera sección es el resultado: su primera fila va destacada
 async function calcPDF({ titulo, norma, secciones, archivo }) {
   _mostrarLoadingPdf('Preparando el PDF…');
   try {
-    const logo = await cargarLogoBase64(), { jsPDF } = window.jspdf;
-    const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
-    const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), m = 14;
-    const gris = [100, 100, 100], negro = [20, 20, 20], x0 = m + (logo ? 23 : 0);
-    const txt = (t, x, y, tam, peso, color, op) => { doc.setFontSize(tam); doc.setFont('helvetica', peso); doc.setTextColor(...color); doc.text(t, x, y, op); };
-    if (logo) doc.addImage(logo, 'JPEG', m, 9, 18, 18);
-    txt(titulo, x0, 17, 16, 'bold', negro);
-    txt(`${new Date().toLocaleDateString('es-EC', { day: '2-digit', month: 'long', year: 'numeric' })}  |  ${norma}`, x0, 23, 9, 'normal', gris);
-    doc.setDrawColor(245, 200, 0); doc.setLineWidth(.7); doc.line(m, 30, W - m, 30);
-    let y = 40;
-    secciones.forEach(s => {
+    const autor = [usuario?.nombre, usuario?.apellido].filter(Boolean).join(' ');
+    const p = await pdfDocumento({ titulo, meta: [
+      ['Fecha', new Date().toLocaleDateString('es-EC', { day: '2-digit', month: 'long', year: 'numeric' })], ['Norma aplicada', norma], ...(autor ? [['Elaborado por', autor]] : []),
+    ] });
+    const { m, ancho } = p;
+    secciones.forEach((s, n) => {
+      let filas = s.filas;
+      if (!n) {
+        const [k, v] = filas[0], l = p.partir(v, ancho - 14, 15, 'bold'), alto = 12 + l.length * 6.2;
+        p.caja(m, p.y, ancho, alto, PDF_FONDO); p.caja(m, p.y, 1.2, alto, PDF_ORO);
+        p.txt(k.toUpperCase(), m + 7, p.y + 6.5, 8, 'bold', PDF_GRIS);
+        p.txt(l, m + 7, p.y + 13.2, 15, 'bold', PDF_AZUL);
+        p.y += alto + 9; filas = filas.slice(1);
+      }
+      if (n && !s.cabeza) { p.panel(s.titulo, filas); p.y += 10; return; }
       // Una sección no empieza al pie de la hoja
-      if (y > H - 16 - Math.min(60, 14 + s.filas.length * 8)) { doc.addPage(); y = 20; }
-      txt(s.titulo, m, y, 11, 'bold', negro);
-      doc.autoTable({
-        head: s.cabeza && [s.cabeza], body: s.filas, startY: y + 3, margin: { left: m, right: m, bottom: 16 }, theme: 'grid',
-        headStyles: { fillColor: [18, 23, 41], textColor: 255 }, styles: { fontSize: 9.5, cellPadding: 2.2, textColor: negro, lineColor: [215, 215, 215], lineWidth: .1 },
-        columnStyles: s.cabeza ? {} : { 0: { cellWidth: 62, textColor: gris }, 1: { fontStyle: 'bold' } },
-        didParseCell: c => { if (c.section === 'body' && c.row.index === s.marcada) { c.cell.styles.fillColor = [255, 246, 204]; c.cell.styles.fontStyle = 'bold'; } },
+      p.reservar(Math.min(60, 14 + filas.length * 8));
+      p.seccion(s.titulo);
+      p.tabla({
+        startY: p.y + (s.cabeza ? 3 : .5), head: s.cabeza && [s.cabeza], body: filas, styles: { cellPadding: { top: 2.1, bottom: 2.1, left: 2.4, right: 2.4 } },
+        columnStyles: s.cabeza ? {} : { 0: { cellWidth: 58, textColor: PDF_GRIS }, 1: { fontStyle: 'bold' } },
+        didParseCell: c => {
+          if (c.section !== 'body') return;
+          if (c.row.index === s.marcada) { c.cell.styles.fillColor = [255, 247, 214]; c.cell.styles.fontStyle = 'bold'; }
+          // Los textos largos, como el motivo, van sin negrita
+          if (!s.cabeza && c.column.index && String(c.cell.raw).length > 75) c.cell.styles.fontStyle = 'normal';
+        },
       });
-      y = doc.lastAutoTable.finalY + 9;
+      p.y += 10;
     });
-    const autor = [usuario?.nombre, usuario?.apellido].filter(Boolean).join(' '), pags = doc.internal.getNumberOfPages();
-    for (let i = 1; i <= pags; i++) {
-      doc.setPage(i);
-      if (autor) txt('Elaborado por: ' + autor, m, H - 7, 8, 'normal', gris);
-      txt(`Página ${i} de ${pags}`, W - m, H - 7, 8, 'normal', gris, { align: 'right' });
-    }
-    await guardarPDF(doc, archivo.replace(/[^\p{L}\p{N}]+/gu, '_') + '.pdf');
+    p.cerrar();
+    await guardarPDF(p.doc, archivo.replace(/[^\p{L}\p{N}]+/gu, '_') + '.pdf');
     toast('PDF generado', 'ok');
   } catch (e) {
     console.error('PDF del cálculo:', e);

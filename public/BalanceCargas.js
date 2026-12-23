@@ -608,7 +608,7 @@ function balImprimir() {
   if (window.Capacitor?.isNativePlatform?.()) return balPDF();
   const f = balInforme(), fila = (t, a) => `<tr>${a.map(x => `<${t}>${esc(x)}</${t}>`).join('')}</tr>`;
   document.getElementById('bal-impresion').innerHTML = `
-    <header><img src="logo_pdf.jpg" alt=""><div><h1>Cuadro de cargas y balance de fases</h1><p>${esc(f.fecha)} · NEC-SB-IE</p></div></header>
+    <header><img src="logo_doc.jpg" alt=""><div><h1>Cuadro de cargas y balance de fases</h1><p>${esc(f.fecha)} · NEC-SB-IE</p></div></header>
     <dl>${f.datos.map(d => `<div><dt>${d[0]}</dt><dd>${esc(d[1])}</dd></div>`).join('')}</dl>
     <table><thead>${fila('th', f.cabeza)}</thead><tbody>${f.filas.map(x => fila('td', x)).join('')}${fila('th', f.pie)}</tbody></table>
     <dl class="res">${f.resumen.map(d => `<div><dt>${d[0]}</dt><dd>${esc(d[1])}</dd></div>`).join('')}</dl>
@@ -622,42 +622,18 @@ async function balPDF() {
   const f = balInforme();
   _mostrarLoadingPdf('Preparando el cuadro de cargas…');
   try {
-    const logo = await cargarLogoBase64(), { jsPDF } = window.jspdf;
-    const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'landscape' });
-    const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), m = 12;
-    const txt = (t, x, y, tam, peso, color, op) => { doc.setFontSize(tam); doc.setFont('helvetica', peso); doc.setTextColor(...color); doc.text(t, x, y, op); };
-    const gris = [100, 100, 100], negro = [20, 20, 20];
-    if (logo) doc.addImage(logo, 'JPEG', m, 9, 18, 18);
-    txt('Cuadro de cargas y balance de fases', m + (logo ? 23 : 0), 17, 16, 'bold', negro);
-    txt(`${f.fecha}  |  NEC-SB-IE`, m + (logo ? 23 : 0), 23, 9, 'normal', gris);
-    doc.setDrawColor(245, 200, 0); doc.setLineWidth(.7); doc.line(m, 30, W - m, 30);
-    const ancho = (W - 2 * m) / 4;
-    f.datos.forEach(([k, v], i) => {
-      txt(k, m + i * ancho, 36, 8, 'normal', gris);
-      doc.setFontSize(9.5); doc.setFont('helvetica', 'bold');
-      txt(doc.splitTextToSize(v, ancho - 4).slice(0, 2), m + i * ancho, 41, 9.5, 'bold', negro);
-    });
+    const p = await pdfDocumento({ titulo: 'Cuadro de cargas y balance de fases', numero: `${f.fecha}  |  NEC-SB-IE`, meta: f.datos, horizontal: true });
     const der = { halign: 'right' }, cen = { halign: 'center' };
-    doc.autoTable({
-      head: [f.cabeza], body: f.filas, foot: [f.pie], showFoot: 'lastPage', startY: 50, margin: { left: m, right: m, bottom: 16, top: 14 }, theme: 'grid',
-      styles: { fontSize: 8.5, cellPadding: 1.7, textColor: negro, lineColor: [210, 210, 210], lineWidth: .1, valign: 'middle' },
-      headStyles: { fillColor: [18, 23, 41], textColor: 255, halign: 'center' }, footStyles: { fillColor: [255, 246, 204], textColor: negro, fontStyle: 'bold' },
+    p.tabla({
+      head: [f.cabeza], body: f.filas, foot: [f.pie], startY: p.y - 1,
+      styles: { fontSize: 8.5, cellPadding: 1.8 }, headStyles: { halign: 'center' }, footStyles: { fillColor: [255, 247, 214], fontStyle: 'bold' },
       columnStyles: { 0: { ...cen, cellWidth: 9 }, 2: { ...cen, cellWidth: 17 }, 3: { ...cen, cellWidth: 16 }, 4: { ...der, cellWidth: 18 }, 5: { ...der, cellWidth: 19 }, 6: { ...cen, cellWidth: 19 }, 7: { ...cen, cellWidth: 23 }, 8: { ...der, cellWidth: 13 }, 9: { ...cen, cellWidth: 18 }, 10: { ...der, cellWidth: 14 }, 11: { ...der, cellWidth: 14 }, 12: { cellWidth: 42 } },
       didParseCell: d => { if (d.section === 'foot' && [4, 10, 11].includes(d.column.index)) d.cell.styles.halign = 'right'; },
     });
-    let y = doc.lastAutoTable.finalY + 8;
-    if (y > H - 52) { doc.addPage(); y = 16; }
-    const c3 = (W - 2 * m) / 3;
-    f.resumen.forEach(([k, v], i) => {
-      const x = m + (i % 3) * c3, yy = y + Math.floor(i / 3) * 11;
-      txt(k, x, yy, 8, 'normal', gris); txt(v, x, yy + 4.8, 10, 'bold', negro);
-    });
-    const pags = doc.internal.getNumberOfPages();
-    for (let i = 1; i <= pags; i++) {
-      doc.setPage(i);
-      if (f.autor) txt('Elaborado por: ' + f.autor, m, H - 7, 8, 'normal', gris);
-      txt(`Página ${i} de ${pags}`, W - m, H - 7, 8, 'normal', gris, { align: 'right' });
-    }
+    p.y += 9;
+    p.panel('Resumen de la instalación', [...f.resumen, ...(f.autor ? [['Elaborado por', f.autor]] : [])], 4);
+    p.cerrar();
+    const doc = p.doc;
     await guardarPDF(doc, `Cuadro_de_cargas_${(bal.nombre.trim() || 'proyecto').replace(/[^\p{L}\p{N}]+/gu, '_')}.pdf`);
     toast('PDF generado', 'ok');
   } catch (e) {

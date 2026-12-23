@@ -1484,9 +1484,9 @@ h3 + .bal-paso-fila{border-top:0;padding-top:0}
   body.bal-imprime{background:#fff!important}
   body.bal-imprime > *:not(#bal-impresion){display:none!important}
   body.bal-imprime #bal-impresion{display:block;color:#111;font:11px/1.4 Arial,Helvetica,sans-serif}
-  #bal-impresion header{display:flex;align-items:center;gap:14px;padding-bottom:10px;border-bottom:2px solid #F5C800}
-  #bal-impresion img{width:60px;height:60px;object-fit:contain}
-  #bal-impresion h1{font-size:20px}
+  #bal-impresion header{display:flex;align-items:center;justify-content:space-between;gap:20px;padding-bottom:12px;border-bottom:2px solid #0A1F5C;text-align:right}
+  #bal-impresion img{width:170px;height:auto}
+  #bal-impresion h1{font-size:20px;color:#0A1F5C}
   #bal-impresion dl{display:grid;grid-template-columns:repeat(4,1fr);gap:10px 16px;margin:12px 0}
   #bal-impresion dl.res{grid-template-columns:repeat(3,1fr);break-inside:avoid}
   #bal-impresion dt,#bal-impresion header p{color:#555}
@@ -1494,7 +1494,8 @@ h3 + .bal-paso-fila{border-top:0;padding-top:0}
   #bal-impresion table{display:table;width:100%;border-collapse:collapse}
   #bal-impresion tr{break-inside:avoid;border:0}
   #bal-impresion th,#bal-impresion td{padding:5px 6px;border:1px solid #bbb;font:11px Arial,Helvetica,sans-serif;letter-spacing:0;text-transform:none;white-space:normal;text-align:center;color:#111;background:none}
-  #bal-impresion th{font-weight:700;background:#eee}
+  #bal-impresion th{font-weight:700;background:#EEF1F7}
+  #bal-impresion thead th{background:#0A1F5C;color:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   #bal-impresion td:is(:nth-child(4),:nth-child(7),:nth-child(8),:nth-child(9),:nth-child(10)){white-space:nowrap}
   #bal-impresion :is(td,tbody th):is(:nth-child(2),:last-child){text-align:left}
   #bal-impresion :is(td,tbody th):is(:nth-child(5),:nth-child(6),:nth-child(9),:nth-child(11),:nth-child(12)){text-align:right}
