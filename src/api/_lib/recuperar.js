@@ -20,6 +20,16 @@ export async function crearCodigo(sql, usuarioId, minutos) {
   return codigo;
 }
 
+// Brevo da de baja las claves con 90 días sin uso, y los códigos se piden poco.
+// Una consulta de solo lectura la mantiene activa y avisa en el registro si dejó de servir.
+export async function usarClaveCorreo(env) {
+  if (!correoConfigurado(env)) return;
+  const res = await fetch('https://api.brevo.com/v3/smtp/statistics/aggregatedReport?days=1', {
+    headers: { 'api-key': env.BREVO_API_KEY, accept: 'application/json' },
+  });
+  if (!res.ok) throw new Error(`Brevo respondió ${res.status}: ${(await res.text()).slice(0, 300)}`);
+}
+
 const escHtml = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 export async function enviarCodigo(env, { email, nombre, codigo, minutos }) {

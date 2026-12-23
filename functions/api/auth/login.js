@@ -6486,8 +6486,18 @@ async function parseBody(request) {
   }
 }
 
+// src/api/_lib/recuperar.js
+var correoConfigurado = (env) => !!(env.BREVO_API_KEY && env.CORREO_REMITENTE);
+async function usarClaveCorreo(env) {
+  if (!correoConfigurado(env)) return;
+  const res = await fetch("https://api.brevo.com/v3/smtp/statistics/aggregatedReport?days=1", {
+    headers: { "api-key": env.BREVO_API_KEY, accept: "application/json" }
+  });
+  if (!res.ok) throw new Error(`Brevo respondi\xF3 ${res.status}: ${(await res.text()).slice(0, 300)}`);
+}
+
 // src/api/auth/login.js
-async function onRequest({ request, env }) {
+async function onRequest({ request, env, waitUntil }) {
   if (request.method === "OPTIONS") return cors204();
   if (request.method !== "POST") return json({ error: "M\xE9todo no permitido" }, 405);
   try {
@@ -6517,6 +6527,7 @@ async function onRequest({ request, env }) {
       return json({ error: "Credenciales incorrectas" }, 401);
     }
     await clearAttempts(sql, mailKey);
+    if (user.rol === "admin") waitUntil(usarClaveCorreo(env).catch((e) => console.error("[correo]", e.message)));
     const token = await signToken(
       { id: user.id, email: user.email, nombre: user.nombre, rol: user.rol, permisos: user.permisos, tv: user.tv },
       env

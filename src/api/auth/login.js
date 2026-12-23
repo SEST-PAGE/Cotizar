@@ -1,7 +1,8 @@
 import { getDb, ensureSchema, signToken, verifyPassword, safeEqual, DUMMY_HASH, clientIp,
          isRateLimited, recordAttempt, clearAttempts, text, json, cors204, fail, parseBody } from '../_lib/helpers.js';
+import { usarClaveCorreo } from '../_lib/recuperar.js';
 
-export async function onRequest({ request, env }) {
+export async function onRequest({ request, env, waitUntil }) {
   if (request.method === 'OPTIONS') return cors204();
   if (request.method !== 'POST') return json({ error: 'Método no permitido' }, 405);
   try {
@@ -37,6 +38,7 @@ export async function onRequest({ request, env }) {
     }
 
     await clearAttempts(sql, mailKey);
+    if (user.rol === 'admin') waitUntil(usarClaveCorreo(env).catch((e) => console.error('[correo]', e.message)));
     const token = await signToken(
       { id: user.id, email: user.email, nombre: user.nombre, rol: user.rol, permisos: user.permisos, tv: user.tv }, env);
     return json({ token, usuario: { id: user.id, nombre: user.nombre, apellido: user.apellido,
