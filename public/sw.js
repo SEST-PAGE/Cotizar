@@ -15,6 +15,7 @@ const PRECACHE_ASSETS = [
   '/dashboard.html',
   '/IVAConfig.js',
   '/BalanceCargas.js',
+  '/Cables.js',
   '/logo.jpg',
   '/vendor/lucide-0.460.0.min.js',
   '/vendor/html2pdf-0.10.1.bundle.min.js',

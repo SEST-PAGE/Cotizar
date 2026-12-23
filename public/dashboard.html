@@ -13,7 +13,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600;9..40,700&family=DM+Mono:wght@400;500&display=swap"
     rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=1.1.5" />
+  <link rel="stylesheet" href="style.css?v=1.1.6" />
   <script src="/vendor/lucide-0.460.0.min.js"></script>
   <script src="/vendor/html2pdf-0.10.1.bundle.min.js"></script>
   <script src="/vendor/jspdf-2.5.1.umd.min.js"></script>
@@ -829,392 +829,70 @@
           </button>
         </div>
 
-        <!-- ══════════ TAB 1: SECCIÓN DE CABLES ══════════ -->
+        <!-- ══════════ TAB 1: SECCIÓN DE CABLES (Cables.js) ══════════ -->
         <div id="calctab-cables" data-calctab="cables">
-          <div class="card" style="margin-bottom: 16px">
-            <div class="card-head">
-              <div class="card-title" style="display: flex; align-items: center; gap: 8px">
-                <i data-lucide="cable" style="
-                      width: 18px;
-                      height: 18px;
-                      stroke-width: 2;
-                      color: var(--acc);
-                    "></i>
-                Calibrador de Conductores AWG — NEC / NTE INEN 2345
-              </div>
-              <div class="card-tools" style="flex-wrap: wrap; gap: 6px">
-                <input id="cc-calc-nombre" class="calc-inp" placeholder="Nombre del cálculo…" style="
-                      width: 190px;
-                      font-size: 12px;
-                      padding: 6px 10px;
-                      border-radius: 8px;
-                      height: 32px;
-                    " />
-                <span id="cc-db-badge" class="db-status-badge db-loading" style="font-size: 10px">
-                  <span class="db-pulse"></span> Conectando…
-                </span>
-                <button type="button" class="btn btn-ghost btn-sm" onclick="abrirModalCableCalcs()"
-                  title="Ver cálculos guardados">
-                  <i data-lucide="folder-open" style="width: 14px; height: 14px"></i>
-                  Mis cálculos
-                </button>
-                <button type="button" class="btn btn-info btn-sm" onclick="exportarPDFCableCalc()" id="btn-pdf-cable">
-                  <i data-lucide="file-down" style="width: 14px; height: 14px"></i>
-                  PDF
-                </button>
-                <button type="button" class="btn btn-ok btn-sm" onclick="guardarCalcCable()" id="btn-save-cable">
-                  <i data-lucide="save" style="width: 14px; height: 14px"></i>
-                  Guardar
-                </button>
-              </div>
+          <div class="bal-cab">
+            <div>
+              <h2>Sección de cables</h2>
+              <p>Cable, breaker y tierra para un circuito · NEC-SB-IE · <span id="cab-estado">Cálculo nuevo</span></p>
             </div>
-            <div style="
-                  padding: 5px 16px;
-                  background: var(--s2);
-                  border-bottom: 1px solid var(--bd);
-                  font-size: 11px;
-                  color: var(--t3);
-                  display: flex;
-                  align-items: center;
-                  gap: 7px;
-                ">
-              <i data-lucide="info" style="width: 11px; height: 11px; flex-shrink: 0"></i>
-              <span id="cc-save-status">Ingresa los datos del circuito, ponle un nombre y presiona
-                Guardar.</span>
-            </div>
-            <div style="
-                  display: grid;
-                  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-                  gap: 16px;
-                  padding: 16px 16px 0;
-                ">
-              <!-- Badge Ecuador -->
-              <div class="ec-badge">
-                <div class="ec-badge-icon">
-                  <i data-lucide="globe" style="width: 18px; height: 18px"></i>
-                </div>
-                <div>
-                  <div class="ec-badge-title">
-                    🇪🇨 Sistema Eléctrico Ecuador — NTE INEN / ARCONEL
-                  </div>
-                  <div>
-                    Red domiciliaria:
-                    <strong style="color: var(--t1)">120/240 V bifásico 3 hilos</strong>
-                    (L1 + L2 de 120 V + Neutro). Cargas 120 V entre L–N ·
-                    Cargas 240 V entre L1–L2 · Industrial: 220/380 V
-                    trifásico.
-                  </div>
-                </div>
-              </div>
-
-              <!-- Sistema -->
-              <div class="calc-field">
-                <label class="calc-lbl"><i data-lucide="zap" style="width: 13px; height: 13px"></i>
-                  Sistema de tensión</label>
-                <div class="calc-radio-group" id="cc-sistema-grp">
-                  <button type="button" class="calc-radio-btn on" data-sys="120/240" onclick="setSistema('120/240')">
-                    <i data-lucide="home" style="width: 12px; height: 12px"></i>
-                    120/240 V
-                  </button>
-                  <button type="button" class="calc-radio-btn" data-sys="120" onclick="setSistema('120')">
-                    <i data-lucide="plug" style="width: 12px; height: 12px"></i>
-                    120 V
-                  </button>
-                  <button type="button" class="calc-radio-btn" data-sys="220" onclick="setSistema('220')">
-                    <i data-lucide="zap" style="width: 12px; height: 12px"></i>
-                    220 V
-                  </button>
-                  <button type="button" class="calc-radio-btn" data-sys="380" onclick="setSistema('380')">
-                    <i data-lucide="activity" style="width: 12px; height: 12px"></i>
-                    380 V 3F
-                  </button>
-                </div>
-                <div id="cc-sys-desc" style="
-                      font-size: 11px;
-                      color: var(--t3);
-                      padding: 4px 2px;
-                      line-height: 1.4;
-                    "></div>
-              </div>
-
-              <!-- Tipo de circuito -->
-              <div class="calc-field">
-                <label class="calc-lbl"><i data-lucide="git-branch" style="width: 13px; height: 13px"></i>
-                  Tipo de circuito</label>
-                <select class="calc-inp" id="cc-circuito" onchange="calcCable()">
-                  <option value="mono-ln">Monofásico L–N (120 V)</option>
-                  <option value="mono-ll" selected>
-                    Monofasico L1–L2 (240 V)
-                  </option>
-                </select>
-              </div>
-
-              <!-- Tipo de instalación -->
-              <div class="calc-field">
-                <label class="calc-lbl"><i data-lucide="layers" style="width: 13px; height: 13px"></i>
-                  Tipo de instalación</label>
-                <select class="calc-inp" id="cc-instalacion" onchange="calcCable()">
-                  <option value="ducto">
-                    <i data-lucide="layers"></i> Ducto / Conduit (EMT, PVC)
-                  </option>
-                  <option value="libre">
-                    <i data-lucide="wind"></i> Libre en aire
-                  </option>
-                  <option value="directa">
-                    <i data-lucide="mountain"></i> Enterrado directamente
-                  </option>
-                  <option value="bandeja">
-                    <i data-lucide="layout-list"></i> Bandeja portacables
-                  </option>
-                </select>
-              </div>
-
-              <!-- Ingresar por -->
-              <div class="calc-field">
-                <label class="calc-lbl"><i data-lucide="sliders-horizontal" style="width: 13px; height: 13px"></i>
-                  Ingresar por</label>
-                <div class="calc-radio-group">
-                  <button type="button" class="calc-radio-btn on" id="modo-btn-pot" onclick="setModoCable('potencia')">
-                    <i data-lucide="zap" style="width: 12px; height: 12px"></i>
-                    Potencia
-                  </button>
-                  <button type="button" class="calc-radio-btn" id="modo-btn-cor" onclick="setModoCable('corriente')">
-                    <i data-lucide="gauge" style="width: 12px; height: 12px"></i>
-                    Corriente
-                  </button>
-                </div>
-              </div>
-
-              <!-- Potencia -->
-              <div class="calc-field" id="cc-blk-potencia">
-                <label class="calc-lbl"><i data-lucide="zap" style="width: 13px; height: 13px"></i>
-                  Potencia de la carga</label>
-                <div style="display: flex; gap: 0">
-                  <input class="calc-inp" id="cc-potencia" type="number" min="0" step="0.01" placeholder="Ej: 1500"
-                    oninput="calcCable()" style="
-                        border-radius: 10px 0 0 10px;
-                        border-right: none;
-                        flex: 1;
-                      " />
-                  <select class="calc-inp-unit-sel" id="cc-pot-unit" onchange="calcCable()">
-                    <option value="W">W</option>
-                    <option value="kW">kW</option>
-                    <option value="HP">HP</option>
-                    <option value="kVA">kVA</option>
-                  </select>
-                </div>
-              </div>
-
-              <!-- Corriente -->
-              <div class="calc-field" id="cc-blk-corriente" style="display: none">
-                <label class="calc-lbl"><i data-lucide="gauge" style="width: 13px; height: 13px"></i>
-                  Corriente (A)</label>
-                <div class="calc-inp-wrap">
-                  <span class="calc-inp-icon"><i data-lucide="activity" style="width: 14px; height: 14px"></i></span>
-                  <input class="calc-inp" id="cc-amperes" type="number" min="0" step="0.1" placeholder="Ej: 15"
-                    oninput="calcCable()" />
-                  <span class="calc-inp-unit">A</span>
-                </div>
-              </div>
-
-              <!-- Factor de potencia -->
-              <div class="calc-field">
-                <label class="calc-lbl"><i data-lucide="percent" style="width: 13px; height: 13px"></i>
-                  Factor de potencia (FP)</label>
-                <div class="calc-inp-wrap">
-                  <span class="calc-inp-icon"><i data-lucide="percent" style="width: 14px; height: 14px"></i></span>
-                  <input class="calc-inp" id="cc-fp" type="number" min="0.5" max="1" step="0.01" placeholder="0.85"
-                    oninput="calcCable()" />
-                  <span class="calc-inp-unit">cos φ</span>
-                </div>
-              </div>
-
-              <!-- Tipo de carga -->
-              <div class="calc-field">
-                <label class="calc-lbl"><i data-lucide="settings-2" style="width: 13px; height: 13px"></i>
-                  Tipo de carga</label>
-                <select class="calc-inp" id="cc-motor" onchange="
-                      toggleEff();
-                      calcCable();
-                    ">
-                  <option value="0">General (resistiva / iluminación)</option>
-                  <option value="1">Motor AC — NEC 430.22 (×1.25)</option>
-                  <option value="2">HVAC / Clima (×1.25)</option>
-                  <option value="3">Tomacorrientes múltiples</option>
-                </select>
-              </div>
-
-              <!-- Eficiencia motor -->
-              <div class="calc-field" id="cc-blk-eff" style="display: none">
-                <label class="calc-lbl"><i data-lucide="gauge" style="width: 13px; height: 13px"></i>
-                  Eficiencia del motor (η)</label>
-                <div class="calc-inp-wrap">
-                  <span class="calc-inp-icon"><i data-lucide="settings-2" style="width: 14px; height: 14px"></i></span>
-                  <input class="calc-inp" id="cc-eff" type="number" min="0.5" max="1" step="0.01" placeholder="0.85"
-                    oninput="calcCable()" />
-                  <span class="calc-inp-unit">η</span>
-                </div>
-              </div>
-
-              <!-- Temperatura -->
-              <div class="calc-field">
-                <label class="calc-lbl"><i data-lucide="thermometer" style="width: 13px; height: 13px"></i>
-                  Temperatura ambiente</label>
-                <select class="calc-inp" id="cc-temp" onchange="calcCable()">
-                  <option value="1.0" selected>
-                    ≤30°C — Factor 1.00 (Sierra)
-                  </option>
-                  <option value="0.91">31–35°C — Factor 0.91 (Costa)</option>
-                  <option value="0.82">
-                    36–40°C — Factor 0.82 (Oriente)
-                  </option>
-                  <option value="0.71">41–45°C — Factor 0.71</option>
-                  <option value="0.58">46–50°C — Factor 0.58</option>
-                  <option value="0.41">51–60°C — Factor 0.41</option>
-                </select>
-              </div>
-
-              <!-- Conductores en ducto -->
-              <div class="calc-field">
-                <label class="calc-lbl"><i data-lucide="align-justify" style="width: 13px; height: 13px"></i>
-                  Conductores en el mismo ducto</label>
-                <select class="calc-inp" id="cc-agrup" onchange="calcCable()">
-                  <option value="1.0">1–3 conductores — Factor: 1.00</option>
-                  <option value="0.8">4–6 conductores — Factor: 0.80</option>
-                  <option value="0.7">7–9 conductores — Factor: 0.70</option>
-                  <option value="0.5">
-                    10–20 conductores — Factor: 0.50
-                  </option>
-                  <option value="0.45">
-                    21–30 conductores — Factor: 0.45
-                  </option>
-                </select>
-              </div>
-
-              <!-- Longitud -->
-              <div class="calc-field">
-                <label class="calc-lbl"><i data-lucide="ruler" style="width: 13px; height: 13px"></i>
-                  Longitud del circuito</label>
-                <div class="calc-inp-wrap">
-                  <span class="calc-inp-icon"><i data-lucide="move-horizontal"
-                      style="width: 14px; height: 14px"></i></span>
-                  <input class="calc-inp" id="cc-long" type="number" min="0" step="1" placeholder="Ej: 30"
-                    oninput="calcCable()" />
-                  <span class="calc-inp-unit">m</span>
-                </div>
-              </div>
-
-              <!-- Material -->
-              <div class="calc-field">
-                <label class="calc-lbl"><i data-lucide="cpu" style="width: 13px; height: 13px"></i>
-                  Material del conductor</label>
-                <div class="calc-radio-group">
-                  <button type="button" class="calc-radio-btn on" id="mat-btn-cu" onclick="setMaterial('Cu')">
-                    <i data-lucide="circle-dot" style="width: 12px; height: 12px"></i>Cobre (Cu)
-                  </button>
-                  <button type="button" class="calc-radio-btn" id="mat-btn-al" onclick="setMaterial('Al')">
-                    <i data-lucide="circle" style="width: 12px; height: 12px"></i>Aluminio (Al)
-                  </button>
-                </div>
-              </div>
-
-              <!-- Temperatura del aislamiento (columna de ampacidad) -->
-              <div class="calc-field">
-                <label class="calc-lbl"><i data-lucide="thermometer" style="width: 13px; height: 13px"></i>
-                  Temperatura del aislamiento</label>
-                <div class="calc-radio-group" id="cc-tempcol-grp" style="flex-wrap: wrap; gap: 5px">
-                  <button type="button" class="calc-radio-btn" id="tempcol-cu60" onclick="setTempCol('cu60')">
-                    Cu 60°C
-                  </button>
-                  <button type="button" class="calc-radio-btn" id="tempcol-cu75" onclick="setTempCol('cu75')">
-                    Cu 75°C
-                  </button>
-                  <button type="button" class="calc-radio-btn on" id="tempcol-cu90" onclick="setTempCol('cu90')">
-                    Cu 90°C
-                  </button>
-                  <button type="button" class="calc-radio-btn" id="tempcol-al75" onclick="setTempCol('al75')">
-                    Al 75°C
-                  </button>
-                  <button type="button" class="calc-radio-btn" id="tempcol-al90" onclick="setTempCol('al90')">
-                    Al 90°C
-                  </button>
-                </div>
-                <div id="cc-tempcol-desc" style="
-                      font-size: 10px;
-                      color: var(--t3);
-                      margin-top: 4px;
-                      padding: 0 2px;
-                    ">
-                  THHN/THWN-2 — Columna 90°C NEC 310.15(B)(16)
-                </div>
-              </div>
-
-              <!-- Caída de tensión -->
-              <div class="calc-field">
-                <label class="calc-lbl"><i data-lucide="trending-down" style="width: 13px; height: 13px"></i>
-                  Caída de tensión máx. permitida</label>
-                <div class="calc-radio-group" style="margin-bottom: 6px">
-                  <button type="button" class="calc-radio-btn on" id="caida-btn-3" onclick="setCaida(3)">
-                    NTE INEN 3%
-                  </button>
-                  <button type="button" class="calc-radio-btn" id="caida-btn-5" onclick="setCaida(5)">
-                    NEC 5%
-                  </button>
-                  <button type="button" class="calc-radio-btn" id="caida-btn-custom" onclick="focusCaidaCustom()">
-                    Otra
-                  </button>
-                </div>
-                <div class="calc-inp-wrap">
-                  <span class="calc-inp-icon"><i data-lucide="percent" style="width: 14px; height: 14px"></i></span>
-                  <input class="calc-inp" id="cc-caida-max" type="number" min="1" max="10" step="0.5" placeholder="3"
-                    oninput="onCaidaInput()" />
-                  <span class="calc-inp-unit">%</span>
-                </div>
-              </div>
-            </div>
-
-            <!-- Resultado -->
-            <div id="cc-resultado" style="
-                  margin: 16px;
-                  background: var(--s1);
-                  border: 1px solid var(--bd);
-                  border-radius: 14px;
-                  padding: 18px;
-                  min-height: 60px;
-                "></div>
-          </div>
-
-          <!-- Tabla AWG referencia -->
-          <div class="card">
-            <div class="card-head">
-              <div class="card-title" style="display: flex; align-items: center; gap: 8px">
-                <i data-lucide="table-2" style="
-                      width: 18px;
-                      height: 18px;
-                      stroke-width: 2;
-                      color: var(--acc);
-                    "></i>
-                Tabla AWG — NEC 310.15(B)(16) · NTE INEN 2345
-              </div>
-            </div>
-            <div class="tbl-wrap" style="padding: 12px">
-              <table>
-                <thead>
-                  <tr>
-                    <th>AWG / kcmil</th>
-                    <th>mm²</th>
-                    <th>Cu 60°C (A)</th>
-                    <th>Cu 75°C (A)</th>
-                    <th style="color: var(--acc)">Cu 90°C (A)</th>
-                    <th>Al 75°C (A)</th>
-                    <th>Al 90°C (A)</th>
-                    <th>Ω/km Cu</th>
-                  </tr>
-                </thead>
-                <tbody id="tbl-awg-ref"></tbody>
-              </table>
+            <div class="bal-cab-btns">
+              <button type="button" class="btn btn-ghost" onclick="cabNuevo()"><i data-lucide="file-plus"></i> Nuevo</button>
+              <button type="button" class="btn btn-ghost" onclick="cabAbrirLista()"><i data-lucide="folder-open"></i> Mis cálculos</button>
+              <button type="button" class="btn btn-primary" onclick="cabGuardar()"><i data-lucide="save"></i> Guardar</button>
             </div>
           </div>
+          <div class="bal-mini" id="cab-mini" aria-hidden="true"></div>
+          <div class="bal-cols">
+            <div>
+              <section class="bal-caja">
+                <h3>¿Qué vas a conectar?</h3>
+                <div id="cab-usos" class="cab-usos"></div>
+                <div class="bal-g3">
+                  <div class="fld"><label for="cab-valor">Potencia o corriente</label>
+                    <div class="cab-valor"><input id="cab-valor" class="num-plain" type="number" inputmode="decimal" min="0" step="any" placeholder="Ej: 3500" oninput="cabTexto('valor',this)" /><select id="cab-unidad" aria-label="Unidad" onchange="cabElegir('unidad',this)"></select></div></div>
+                  <div class="fld"><label for="cab-largo">Distancia al tablero (m)</label><input id="cab-largo" class="num-plain" type="number" inputmode="decimal" min="0" step="any" placeholder="Ej: 25, solo la ida" oninput="cabTexto('largo',this)" /></div>
+                  <div class="fld"><label for="cab-v">Voltaje medido (V)</label><input id="cab-v" class="num-plain" type="number" inputmode="decimal" step="any" onchange="cabRango('v',this)" /></div>
+                </div>
+                <div class="cab-con-tit">Conexión</div>
+                <div id="cab-con" class="cab-con"></div>
+              </section>
+              <details class="bal-caja cab-det" id="cab-mas">
+                <summary><span><b>Cable e instalación</b><small id="cab-mas-txt"></small></span><i data-lucide="chevron-down"></i></summary>
+                <div class="bal-g3">
+                  <div class="fld"><label for="cab-material">Material</label><select id="cab-material" onchange="cabElegir('material',this)"><option value="Cu">Cobre</option><option value="Al">Aluminio</option></select></div>
+                  <div class="fld"><label for="cab-aisla">Tipo de cable</label><select id="cab-aisla" onchange="cabElegir('aisla',this)"></select></div>
+                  <div class="fld"><label for="cab-temp">Temperatura del lugar</label><select id="cab-temp" onchange="cabElegir('temp',this)"></select></div>
+                  <div class="fld"><label for="cab-agrup">Cables con corriente en la tubería</label><select id="cab-agrup" onchange="cabElegir('agrup',this)"></select></div>
+                  <div class="fld"><label for="cab-fp">Factor de potencia</label><input id="cab-fp" class="num-plain" type="number" inputmode="decimal" step="any" onchange="cabRango('fp',this)" /></div>
+                  <div class="fld"><label for="cab-caida">Caída máxima (%)</label><input id="cab-caida" class="num-plain" type="number" inputmode="decimal" step="any" onchange="cabRango('caida',this)" /></div>
+                </div>
+                <p class="bal-ayuda">Lo normal es 3 % de caída en un circuito. El cable de tierra no cuenta entre los cables con corriente.</p>
+              </details>
+            </div>
+            <aside class="bal-caja bal-lado cab-res">
+              <h3>Resultado</h3>
+              <div id="cab-resultado"></div>
+            </aside>
+          </div>
+          <section class="bal-caja">
+            <h3>Comparación de calibres</h3>
+            <div class="cab-fila cab-fila-cab"><span>Calibre</span><span>Capacidad</span><span>Caída</span><span></span></div>
+            <div id="cab-comparar"></div>
+          </section>
+          <section class="bal-caja">
+            <h3>Para guardarlo</h3>
+            <div class="bal-g3">
+              <div class="fld"><label for="cab-nombre">Nombre *</label><input id="cab-nombre" maxlength="200" placeholder="Ej: Ducha planta alta" oninput="cabTexto('nombre',this)" /></div>
+              <div class="fld"><label for="cab-cliente">Cliente</label><input id="cab-cliente" maxlength="200" oninput="cabTexto('cliente',this)" /></div>
+              <div class="fld"><label for="cab-notas">Notas</label><input id="cab-notas" maxlength="300" oninput="cabTexto('notas',this)" /></div>
+            </div>
+          </section>
+          <details class="bal-caja cab-det">
+            <summary><span><b>Tabla de cables</b><small>Capacidad en amperios del <span id="cab-ref-mat">cobre</span>, NEC tabla 310.16</small></span><i data-lucide="chevron-down"></i></summary>
+            <div class="cab-ref"><table><thead><tr><th>Calibre</th><th>mm²</th><th>60 °C</th><th>75 °C</th><th>90 °C</th><th>Ω/km</th></tr></thead><tbody id="cab-ref"></tbody></table></div>
+            <p class="bal-ayuda">Hasta 3 conductores en tubería a 30 °C, sin correcciones.</p>
+          </details>
         </div>
 
         <!-- ══════════ TAB 2: CUADRO DE CARGAS Y BALANCE DE FASES (BalanceCargas.js) ══════════ -->
@@ -1437,7 +1115,7 @@
                       <option value="220" selected>
                         220 V — L–L / Industrial
                       </option>
-                      <option value="240">240 V — Bifásico</option>
+                      <option value="240">240 V — L1–L2</option>
                       <option value="380">380 V — Trifásico</option>
                       <option value="440">440 V — Industrial</option>
                     </select>
@@ -2575,108 +2253,18 @@
   <div id="pdf-template"></div>
   <div id="toast"></div>
   <script src="BalanceCargas.js?v=1.6.0"></script>
-  <script src="IVAConfig.js?v=1.1.21"></script>
-  <!-- MODAL: Guardar cálculo de cable -->
-  <div class="modal-bg" id="m-cc-guardar" onclick="if (event.target === this) closeModal('m-cc-guardar');">
-    <div class="modal" style="max-width: 440px">
-      <div class="modal-head">
-        <span style="
-              font-size: 15px;
-              font-weight: 700;
-              display: flex;
-              align-items: center;
-              gap: 8px;
-            ">
-          <i data-lucide="save" style="width: 18px; height: 18px; color: var(--acc)"></i>
-          Guardar Cálculo de Cable
-        </span>
-        <button type="button" onclick="closeModal('m-cc-guardar')" class="btn btn-ghost btn-sm">
-          <i data-lucide="x" style="width: 14px; height: 14px"></i>
+  <script src="Cables.js?v=1.0.0"></script>
+  <script src="IVAConfig.js?v=1.1.22"></script>
+  <!-- MODAL: Cálculos de cable guardados -->
+  <div class="modal-bg" id="m-cab">
+    <div class="modal">
+      <div class="modal-hd">
+        <div class="modal-title">Mis cálculos de cable</div>
+        <button type="button" class="modal-x" onclick="closeModal('m-cab')" aria-label="Cerrar">
+          <i data-lucide="x"></i>
         </button>
       </div>
-      <div style="
-            padding: 20px;
-            display: flex;
-            flex-direction: column;
-            gap: 14px;
-          ">
-        <div id="cc-guardar-err" class="alert err"></div>
-        <div class="fld">
-          <label>Nombre del cálculo
-            <span style="color: var(--err)">*</span></label>
-          <input id="cc-guardar-nombre" placeholder="Ej: Circuito cocina — Casa García" />
-        </div>
-        <div class="fld">
-          <label>Proyecto / Cliente
-            <span style="color: var(--t3); font-weight: 400">(opcional)</span></label>
-          <input id="cc-guardar-cliente" placeholder="Ej: Vivienda Sr. Torres" />
-        </div>
-        <div class="fld">
-          <label>Notas
-            <span style="color: var(--t3); font-weight: 400">(opcional)</span></label>
-          <textarea id="cc-guardar-notas" rows="2" placeholder="Observaciones del diseño…"
-            style="resize: vertical; min-height: 52px"></textarea>
-        </div>
-        <!-- Resumen del cálculo actual -->
-        <div id="cc-guardar-preview" style="
-              background: var(--s2);
-              border: 1px solid var(--bd);
-              border-radius: 10px;
-              padding: 12px;
-              font-size: 12px;
-              color: var(--t2);
-            ">
-          <div style="
-                font-size: 10px;
-                font-weight: 700;
-                text-transform: uppercase;
-                letter-spacing: 0.8px;
-                color: var(--t3);
-                margin-bottom: 8px;
-              ">
-            Resumen a guardar
-          </div>
-          <div id="cc-guardar-preview-body">—</div>
-        </div>
-      </div>
-      <div class="modal-ft">
-        <button type="button" class="btn btn-ghost" onclick="closeModal('m-cc-guardar')">
-          Cancelar
-        </button>
-        <button type="button" class="btn btn-acc" id="btn-cc-guardar-ok" onclick="confirmarGuardarCalcCable()">
-          <i data-lucide="save" style="width: 15px; height: 15px"></i>
-          <span class="btn-lbl">Guardar en BD</span>
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- MODAL: Historial de cálculos de cable -->
-  <div class="modal-bg" id="m-cc-historial" onclick="if (event.target === this) closeModal('m-cc-historial');">
-    <div class="modal" style="max-width: 680px">
-      <div class="modal-head">
-        <span style="
-              font-size: 15px;
-              font-weight: 700;
-              display: flex;
-              align-items: center;
-              gap: 8px;
-            ">
-          <i data-lucide="folder-open" style="width: 18px; height: 18px; color: var(--acc)"></i>
-          Historial de Cálculos de Cable
-        </span>
-        <button type="button" onclick="closeModal('m-cc-historial')" class="btn btn-ghost btn-sm">
-          <i data-lucide="x" style="width: 14px; height: 14px"></i>
-        </button>
-      </div>
-      <div style="padding: 16px">
-        <div id="cc-historial-list" style="min-height: 80px">
-          <div class="loading">
-            <div class="spin"></div>
-            <p>Cargando…</p>
-          </div>
-        </div>
-      </div>
+      <div class="modal-body" id="cab-guardados"></div>
     </div>
   </div>
 
@@ -2690,42 +2278,6 @@
         </button>
       </div>
       <div class="modal-body" id="bal-proyectos"></div>
-    </div>
-  </div>
-
-  <!-- MODAL: Cálculos de Cables guardados -->
-  <div class="modal-bg" id="m-cable-calcs" onclick="if (event.target === this) closeModal('m-cable-calcs');">
-    <div class="modal" style="max-width: 560px">
-      <div class="modal-head">
-        <span style="
-              font-size: 15px;
-              font-weight: 700;
-              display: flex;
-              align-items: center;
-              gap: 8px;
-            ">
-          <i data-lucide="cable" style="width: 18px; height: 18px; color: var(--acc)"></i>
-          Cálculos de Cables Guardados
-        </span>
-        <button type="button" onclick="closeModal('m-cable-calcs')" class="btn btn-ghost btn-sm">
-          <i data-lucide="x" style="width: 14px; height: 14px"></i>
-        </button>
-      </div>
-      <div style="padding: 16px">
-        <div id="cc-saved-list-container">
-          <div style="text-align: center; padding: 24px; color: var(--t3)">
-            <i data-lucide="inbox" style="
-                  width: 32px;
-                  height: 32px;
-                  margin-bottom: 8px;
-                  display: block;
-                  margin-left: auto;
-                  margin-right: auto;
-                "></i>
-            <p>Sin cálculos guardados</p>
-          </div>
-        </div>
-      </div>
     </div>
   </div>
 
