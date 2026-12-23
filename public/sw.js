@@ -1,12 +1,12 @@
 // ══════════════════════════════════════════════════════════════
-//  SEST · Service Worker  v1.10
+//  SEST · Service Worker  v1.11
 //  Estrategia:
 //    • Assets estáticos  → Cache First  (rápido, offline OK)
 //    • Llamadas /api/*   → SOLO red (nunca se cachean: contienen datos privados de cada usuario)
 //    • Resto             → Network First con fallback a cache
 // ══════════════════════════════════════════════════════════════
 
-const CACHE_NAME   = 'sest-v1.10';
+const CACHE_NAME   = 'sest-v1.11';
 // Sin .html: Cloudflare redirige /dashboard.html y una respuesta redirigida no sirve para abrir una página
 const OFFLINE_PAGE = '/dashboard';
 

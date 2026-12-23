@@ -260,7 +260,51 @@ function pintarTabla(el,antes,lista,fila,extra=''){
 }
 // Ejecuta algo después de que la pantalla ya mostró el cambio
 function trasPintar(f){requestAnimationFrame(()=>setTimeout(f));}
+// ── Botón atrás del celular (app de Android) ────────────────
+// Recuerda las pestañas visitadas, cada una una sola vez. Inicio es la primera: desde ahí se sale.
+let _visitas=[{sec:'inicio'}],_visitaPend=false;
+function _pestanaActual(){
+  const sec=document.querySelector('.sec.on')?.id.replace('sec-','')||'inicio';
+  const sub=sec==='nueva-cot'?document.querySelector('.cot-tab.on[data-subtab]')?.dataset.subtab
+    :sec==='calculadora'?document.querySelector('.cot-tab.on[data-calctab]')?.dataset.calctab:undefined;
+  return{sec,sub};
+}
+function anotarVisita(){
+  if(_visitaPend)return;
+  _visitaPend=true;
+  // Al terminar el toque: abrir una cotización pasa por varias pestañas y solo cuenta la última
+  queueMicrotask(()=>{
+    _visitaPend=false;
+    const v=_pestanaActual();
+    _visitas=v.sec==='inicio'?[v]:[..._visitas.filter(x=>x.sec!==v.sec||x.sub!==v.sub),v];
+  });
+}
+let _salirHasta=0;
+// La llama la app (MainActivity). true: ya se hizo algo; false: salir de la app
+window.sestAtras=function(){
+  if(document.getElementById('pdf-loading-overlay'))return true; // se está creando un PDF
+  const modal=[...document.querySelectorAll('.modal-bg.on')].pop();
+  if(modal){
+    if(modal.id==='m-nota')setTimeout(cerrarNota);else closeModal(modal.id); // la nota pregunta si hay cambios sin guardar
+    return true;
+  }
+  if(document.getElementById('user-dropdown')?.classList.contains('open')){cerrarMenuUsuario();return true;}
+  if(document.getElementById('notas-sidebar')?.classList.contains('notas-sb-open')){cerrarNotasSidebar();return true;}
+  if(document.getElementById('sidebar').classList.contains('open')){closeSidebar();return true;}
+  if(_visitas.length>1||_visitas[0].sec!=='inicio'){
+    _visitas.pop();
+    const v=_visitas[_visitas.length-1]||{sec:'inicio'};
+    ir(v.sec);
+    if(v.sub)(v.sec==='nueva-cot'?irSubTab:irCalcTab)(v.sub);
+    return true;
+  }
+  if(Date.now()<_salirHasta){_salirHasta=0;return false;}
+  _salirHasta=Date.now()+2500;
+  toast('Presiona atrás otra vez para salir','info');
+  return true;
+};
 function ir(sec){
+  anotarVisita();
   document.querySelectorAll('.sec').forEach(s=>s.classList.remove('on'));
   document.querySelectorAll('[data-nav]').forEach(n=>n.classList.toggle('on',n.dataset.nav===sec));
   const secEl=document.getElementById('sec-'+sec);
@@ -296,6 +340,7 @@ function ir(sec){
 }
 
 function irSubTab(tab){
+  anotarVisita();
   document.querySelectorAll('[data-subpanel]').forEach(p=>{
     p.style.display=p.dataset.subpanel===tab?'block':'none';
   });
@@ -1897,6 +1942,7 @@ function initCalculadora() {
 }
 
 function irCalcTab(tab) {
+  anotarVisita();
   document.querySelectorAll('[data-calctab]').forEach(el => {
     if (el.id.startsWith('calctab-')) el.style.display = el.id === 'calctab-' + tab ? '' : 'none';
   });

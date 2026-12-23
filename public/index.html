@@ -506,6 +506,13 @@
       ocultarAlerta();
     }
 
+    // Botón atrás en la app de Android: true si volvió al ingreso, false para salir
+    window.sestAtras = () => {
+      if (document.getElementById('panel-login').className === 'panel-visible') return false;
+      mostrarTab('login');
+      return true;
+    };
+
     // ── Recuperar contraseña ──
     const val = id => document.getElementById(id).value.trim();
 
