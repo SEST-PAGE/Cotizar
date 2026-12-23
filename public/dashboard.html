@@ -13,7 +13,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600;9..40,700&family=DM+Mono:wght@400;500&display=swap"
     rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=1.1.1" />
+  <link rel="stylesheet" href="style.css?v=1.1.2" />
   <script src="/vendor/lucide-0.460.0.min.js"></script>
   <script src="/vendor/html2pdf-0.10.1.bundle.min.js"></script>
   <script src="/vendor/jspdf-2.5.1.umd.min.js"></script>
@@ -1261,13 +1261,14 @@
               </section>
               <section class="bal-caja">
                 <h3>Equipos y cargas dedicadas</h3>
-                <p class="bal-ayuda">Elige uno común para llenar los datos, o escribe el tuyo.</p>
+                <p class="bal-ayuda">Elige uno común o escribe el tuyo. Si son varios iguales, como paneles LED, pon cuántos en Cantidad.</p>
                 <div id="bal-comunes" class="bal-chips"></div>
                 <form id="bal-eq-form" class="bal-form" onsubmit="balGuardarEquipo(event)" oninput="balVistaEquipo()">
-                  <div class="fld"><label for="bal-eq-nombre">Equipo</label><input id="bal-eq-nombre" maxlength="80" placeholder="Ej: Ducha principal" autocomplete="off" /></div>
-                  <div class="fld"><label for="bal-eq-valor">Valor</label><input id="bal-eq-valor" class="num-plain" type="number" inputmode="decimal" min="0" step="any" placeholder="0" /></div>
+                  <div class="fld"><label for="bal-eq-nombre">Equipo</label><input id="bal-eq-nombre" maxlength="80" placeholder="Ej: Panel LED sala" autocomplete="off" /></div>
+                  <div class="fld"><label for="bal-eq-valor">Valor c/u</label><input id="bal-eq-valor" class="num-plain" type="number" inputmode="decimal" min="0" step="any" placeholder="0" /></div>
                   <div class="fld"><label for="bal-eq-unidad">Unidad</label><select id="bal-eq-unidad"><option>W</option><option>kW</option><option>A</option><option>HP</option></select></div>
                   <div class="fld"><label for="bal-eq-voltaje">Voltaje</label><select id="bal-eq-voltaje"><option value="120">120 V</option><option value="240">240 V</option></select></div>
+                  <div class="fld"><label for="bal-eq-cantidad">Cantidad</label><input id="bal-eq-cantidad" class="num-plain" type="number" inputmode="numeric" min="1" max="500" step="1" value="1" /></div>
                   <p id="bal-eq-vista" aria-live="polite"></p>
                   <div class="bal-form-btns"><button type="button" class="btn btn-ghost" id="bal-eq-cancelar" onclick="balCancelarEquipo()" hidden>Cancelar</button><button type="submit" class="btn btn-ok" id="bal-eq-btn">Agregar equipo</button></div>
                 </form>
@@ -2560,7 +2561,7 @@
   <div id="bal-impresion"></div>
   <div id="pdf-template"></div>
   <div id="toast"></div>
-  <script src="BalanceCargas.js?v=1.0.0"></script>
+  <script src="BalanceCargas.js?v=1.1.0"></script>
   <script src="IVAConfig.js?v=1.1.21"></script>
   <!-- MODAL: Guardar cálculo de cable -->
   <div class="modal-bg" id="m-cc-guardar" onclick="if (event.target === this) closeModal('m-cc-guardar');">

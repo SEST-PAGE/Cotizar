@@ -24,6 +24,7 @@ const BAL_BREAKERS = [15, 20, 25, 30, 32, 40, 50, 60];
 // Breaker principal (2 polos) y su alimentador de cobre THHN. Mínimo 6 AWG (NEC-SB-IE 5.5)
 const BAL_PRINCIPAL = [[40,'6'],[50,'6'],[60,'6'],[70,'4'],[80,'4'],[100,'3'],[125,'1'],[150,'1/0'],[175,'2/0'],[200,'3/0'],[225,'4/0']];
 const BAL_COMUNES = [
+  ['Panel LED', 18, 'W', 120], ['Foco LED', 9, 'W', 120],
   ['Ducha eléctrica', 3500, 'W', 240], ['Cocina de inducción', 6000, 'W', 240], ['Calefón eléctrico', 8000, 'W', 240],
   ['Aire acondicionado', 2500, 'W', 240], ['Horno eléctrico', 3000, 'W', 240], ['Bomba de agua', 1, 'HP', 240],
 ];
@@ -44,8 +45,8 @@ function balRepartir(total, max) {
   const n = Math.ceil(total / max);
   return Array.from({ length: n }, (_, i) => Math.floor(total / n) + (i < total % n ? 1 : 0));
 }
-function balEquipoCalc(e) {
-  const w = balWatts(e.valor, e.unidad, e.voltaje), i = w / e.voltaje;
+function balEquipoCalc(e, cantidad = 1) {
+  const w = balWatts(e.valor, e.unidad, e.voltaje) * cantidad, i = w / e.voltaje;
   const diseno = i * BAL_REGLAS.factorDiseno, notas = [];
   // 1e-9: que un redondeo de decimales no suba un breaker de más
   let breaker = BAL_BREAKERS.find(b => b >= diseno - 1e-9) || null;
@@ -58,6 +59,17 @@ function balEquipoCalc(e) {
   if (!breaker) notas.push('Supera 60 A: necesita diseño aparte');
   return { w, i, breaker, awg, notas };
 }
+// Un equipo de 1.500 W o más lleva circuito propio. Los pequeños (paneles LED, focos…) comparten
+// circuito hasta 1.500 W, y si son luces, hasta 15 por circuito.
+const BAL_ES_LUZ = /\b(led|focos?|focus|luminarias?|l[aá]mparas?|reflector(es)?)\b/i;
+function balEquipoCircuitos(e) {
+  const w = balWatts(e.valor, e.unidad, e.voltaje);
+  if (!(w > 0)) return [];
+  const porPotencia = w >= BAL_REGLAS.wEspecial ? 1 : Math.floor(BAL_REGLAS.wEspecial / w + 1e-9);
+  const max = BAL_ES_LUZ.test(e.nombre) ? Math.min(porPotencia, BAL_REGLAS.ilum.max) : porPotencia;
+  return balRepartir(e.cantidad, max).map(cant => ({ cant, ...balEquipoCalc(e, cant) }));
+}
+const balUnidad = e => `${String(e.valor).replace('.', ',')} ${e.unidad}`;
 function balCircuitosCalc(b) {
   const R = BAL_REGLAS, cs = [];
   const de120 = (tipo, desc, w, breaker, notas, puntos) =>
@@ -66,11 +78,13 @@ function balCircuitosCalc(b) {
   balRepartir(b.tomas, R.tomas.max).forEach((n, k) => de120('tomas', `Tomacorrientes ${k + 1}`, n * R.tomas.w, R.tomas.breaker, [], n));
   Object.entries(BAL_AREAS).forEach(([k, a]) => {
     const n = b.areas[k] || 0;
-    for (let j = 1; j <= n; j++) de120('area', `Tomacorriente ${a.nombre}${n > 1 ? ' ' + j : ''}`, R.area.w, R.area.breaker, a.gfci ? ['Protección GFCI'] : [], null);
+    for (let j = 1; j <= n; j++) de120('area', `Tomacorriente ${a.nombre}${n > 1 ? ' ' + j : ''}`, R.area.w, R.area.breaker, a.gfci ? ['Protección GFCI'] : [], 1);
   });
   b.equipos.forEach(e => {
-    const c = balEquipoCalc(e);
-    cs.push({ tipo: 'equipo', id: e.id, desc: e.nombre, puntos: null, w: c.w, v: e.voltaje, i: c.i, polos: e.voltaje === 240 ? 2 : 1, breaker: c.breaker, awg: c.awg, notas: c.notas });
+    balEquipoCircuitos(e).forEach((c, k, todos) => cs.push({
+      tipo: 'equipo', id: e.id, nombre: e.nombre, puntos: c.cant, w: c.w, v: e.voltaje, i: c.i, polos: e.voltaje === 240 ? 2 : 1, breaker: c.breaker, awg: c.awg, notas: c.notas,
+      desc: e.nombre + (todos.length > 1 ? ` ${k + 1}` : '') + (c.cant > 1 ? ` (${c.cant} × ${balUnidad(e)})` : ''),
+    }));
   });
   cs.forEach((c, k) => { c.n = k + 1; });
   return cs;
@@ -167,8 +181,7 @@ function balPintar() {
 
   // Equipos agregados
   document.getElementById('bal-equipos').innerHTML = bal.equipos.map(e => {
-    const c = r.cs.find(x => x.id === e.id);
-    return `<div class="bal-eq${_balEditando === e.id ? ' on' : ''}"><div><b>${esc(e.nombre)}</b><small>${esc(String(e.valor))} ${esc(e.unidad)} · ${e.voltaje} V · ${balBreakerTxt(c)}</small></div>${balBotones(e.id, e.nombre)}</div>`;
+    return `<div class="bal-eq${_balEditando === e.id ? ' on' : ''}"><div><b>${esc(e.nombre)}</b><small>${esc(balResumenEquipo(e))}</small></div>${balBotones(e.id, e.nombre)}</div>`;
   }).join('');
 
   document.getElementById('bal-cuadro').innerHTML = hay ? balTablaHTML(r) : `<div class="empty"><div class="empty-ico"><i data-lucide="table-properties" style="width:36px;height:36px"></i></div><p>Agrega puntos, áreas o equipos y aquí aparecerá el cuadro de cargas.</p></div>`;
@@ -176,39 +189,48 @@ function balPintar() {
   balPintarEstado();
   refreshIcons();
 }
+// Ej: "7 × 18 W = 126 W · 120 V · 1P - 15 A · 14 AWG"
+function balResumenEquipo(e) {
+  const cs = balEquipoCircuitos(e), w = cs.reduce((s, c) => s + c.w, 0), polos = e.voltaje === 240 ? 2 : 1;
+  const total = e.cantidad > 1 ? `${e.cantidad} × ${balUnidad(e)} = ${balNum(w)} W` : e.unidad === 'W' ? balUnidad(e) : `${balUnidad(e)} = ${balNum(w)} W`;
+  const c = cs[0]; // el más cargado
+  if (!c) return 'Sin potencia: edita el valor';
+  return `${total} · ${e.voltaje} V · ${cs.length > 1 ? cs.length + ' circuitos de ' : ''}${c.breaker ? `${polos}P - ${c.breaker} A · ${c.awg} AWG` : 'supera 60 A, necesita diseño aparte'}`;
+}
 function balBotones(id, nombre) {
   return `<span class="bal-acc"><button type="button" class="btn btn-ghost btn-sm" aria-label="Editar ${esc(nombre)}" title="Editar" onclick="balEditarEquipo(${id})"><i data-lucide="pencil"></i></button><button type="button" class="btn btn-danger btn-sm" aria-label="Eliminar ${esc(nombre)}" title="Eliminar" onclick="balEliminarEquipo(${id})"><i data-lucide="trash-2"></i></button></span>`;
 }
 function balTablaHTML(r) {
   const w = n => n ? balNum(n) : '—';
-  return `<table class="bal-tabla"><thead><tr><th>N°</th><th>Circuito</th><th>Puntos</th><th>Voltaje</th><th>Potencia (W)</th><th>Corriente (A)</th><th>Breaker</th><th>Cable THHN</th><th>L1 (W)</th><th>L2 (W)</th><th></th></tr></thead>
+  return `<table class="bal-tabla"><thead><tr><th>N°</th><th>Circuito</th><th>Cantidad</th><th>Voltaje</th><th>Potencia (W)</th><th>Corriente (A)</th><th>Breaker</th><th>Cable THHN</th><th>L1 (W)</th><th>L2 (W)</th><th></th></tr></thead>
   <tbody>${r.cs.map(c => `<tr>
     <td class="bt-n">${c.n}</td>
     <td class="bt-desc">${esc(c.desc)}${c.notas.map(n => `<small class="${c.breaker ? '' : 'bal-mal'}">${esc(n)}</small>`).join('')}</td>
-    <td class="num" data-l="Puntos">${c.puntos ?? '—'}</td><td class="num" data-l="Voltaje">${c.v} V</td>
+    <td class="num" data-l="Cantidad">${c.puntos}</td><td class="num" data-l="Voltaje">${c.v} V</td>
     <td class="num" data-l="Potencia">${balNum(c.w)}<i> W</i></td><td class="num" data-l="Corriente">${balNum(c.i, 1)}<i> A</i></td>
     <td class="${c.breaker ? '' : 'bal-mal'}" data-l="Breaker">${balBreakerTxt(c)}</td><td data-l="Cable">${c.awg ? c.awg + ' AWG' : '—'}</td>
     <td class="num bal-c1" data-l="L1">${w(c.l1)}<i>${c.l1 ? ' W' : ''}</i></td><td class="num bal-c2" data-l="L2">${w(c.l2)}<i>${c.l2 ? ' W' : ''}</i></td>
-    <td class="bt-acc">${c.tipo === 'equipo' ? balBotones(c.id, c.desc) : ''}</td></tr>`).join('')}</tbody>
+    <td class="bt-acc">${c.tipo === 'equipo' ? balBotones(c.id, c.nombre) : ''}</td></tr>`).join('')}</tbody>
   <tfoot><tr><td></td><td class="bt-desc">Total instalado</td><td></td><td></td><td class="num" data-l="Potencia">${balNum(r.total)}<i> W</i></td><td></td><td></td><td></td><td class="num bal-c1" data-l="L1">${balNum(r.L1)}<i> W</i></td><td class="num bal-c2" data-l="L2">${balNum(r.L2)}<i> W</i></td><td></td></tr></tfoot></table>`;
 }
 
 // ─── EQUIPOS ────────────────────────────────────────────────
-function balLlenarEquipo(nombre, valor, unidad, voltaje) {
-  sSet('bal-eq-nombre', nombre); sSet('bal-eq-valor', valor); sSet('bal-eq-unidad', unidad); sSet('bal-eq-voltaje', String(voltaje));
+function balLlenarEquipo(nombre, valor, unidad, voltaje, cantidad = 1) {
+  sSet('bal-eq-nombre', nombre); sSet('bal-eq-valor', valor); sSet('bal-eq-unidad', unidad); sSet('bal-eq-voltaje', String(voltaje)); sSet('bal-eq-cantidad', cantidad);
   balVistaEquipo();
 }
-function balComun(i) { balLlenarEquipo(...BAL_COMUNES[i]); }
+function balComun(i) {
+  balLlenarEquipo(...BAL_COMUNES[i]);
+  const c = document.getElementById('bal-eq-cantidad'); c.focus(); c.select();
+}
 function balLeerEquipo() {
-  return { nombre: sGet('bal-eq-nombre').trim().slice(0, 80), valor: parseFloat(sGet('bal-eq-valor')) || 0, unidad: sGet('bal-eq-unidad'), voltaje: parseInt(sGet('bal-eq-voltaje'), 10) };
+  return { nombre: sGet('bal-eq-nombre').trim().slice(0, 80), valor: parseFloat(sGet('bal-eq-valor')) || 0, unidad: sGet('bal-eq-unidad'), voltaje: parseInt(sGet('bal-eq-voltaje'), 10), cantidad: Math.max(0, parseInt(sGet('bal-eq-cantidad'), 10) || 0) };
 }
 // Resultado del equipo mientras se escribe, antes de agregarlo
 function balVistaEquipo() {
   const e = balLeerEquipo(), el = document.getElementById('bal-eq-vista');
   el.classList.remove('bal-mal');
-  if (!(e.valor > 0)) { el.textContent = ''; return; }
-  const c = balEquipoCalc(e);
-  el.textContent = `${balNum(c.w)} W · ${balNum(c.i, 1)} A · ${c.breaker ? `breaker ${e.voltaje === 240 ? 2 : 1}P - ${c.breaker} A · cable ${c.awg} AWG` : 'supera 60 A, necesita diseño aparte'}`;
+  el.textContent = e.valor > 0 && e.cantidad > 0 && e.cantidad <= 500 ? balResumenEquipo(e) : '';
 }
 function balGuardarEquipo(ev) {
   ev.preventDefault();
@@ -216,7 +238,8 @@ function balGuardarEquipo(ev) {
   const falla = (m, id) => { el.textContent = m; el.classList.add('bal-mal'); document.getElementById(id).focus(); };
   if (!e.nombre) return falla('Escribe el nombre del equipo', 'bal-eq-nombre');
   if (!(e.valor > 0)) return falla('Escribe un valor mayor a cero', 'bal-eq-valor');
-  if (balWatts(e.valor, e.unidad, e.voltaje) > 100000) return falla('El valor es demasiado alto, revisa la unidad', 'bal-eq-valor');
+  if (e.cantidad < 1 || e.cantidad > 500) return falla('La cantidad debe estar entre 1 y 500', 'bal-eq-cantidad');
+  if (balWatts(e.valor, e.unidad, e.voltaje) * e.cantidad > 200000) return falla('La potencia es demasiado alta, revisa el valor, la unidad y la cantidad', 'bal-eq-valor');
   if (_balEditando !== null) Object.assign(bal.equipos.find(x => x.id === _balEditando), e);
   else {
     if (bal.equipos.length >= 200) return falla('Máximo 200 equipos por proyecto', 'bal-eq-nombre');
@@ -228,7 +251,7 @@ function balGuardarEquipo(ev) {
 function balEditarEquipo(id) {
   const e = bal.equipos.find(x => x.id === id); if (!e) return;
   _balEditando = id;
-  balLlenarEquipo(e.nombre, e.valor, e.unidad, e.voltaje);
+  balLlenarEquipo(e.nombre, e.valor, e.unidad, e.voltaje, e.cantidad);
   sTxt('bal-eq-btn', 'Guardar cambios');
   document.getElementById('bal-eq-cancelar').hidden = false;
   balPintar();
@@ -297,11 +320,11 @@ function balLeerProyecto(p) {
     const d = cargas[0] || {};
     b.ilum = parseInt(d.ilum, 10) || 0; b.tomas = parseInt(d.tomas, 10) || 0; b.demanda = parseFloat(d.demanda) || 100;
     Object.keys(b.areas).forEach(k => { b.areas[k] = parseInt(d.areas?.[k], 10) || 0; });
-    b.equipos = (d.equipos || []).map((e, i) => ({ id: i + 1, nombre: String(e.nombre || 'Equipo'), valor: parseFloat(e.valor) || 0, unidad: ['W', 'kW', 'A', 'HP'].includes(e.unidad) ? e.unidad : 'W', voltaje: e.voltaje === 240 ? 240 : 120 }));
+    b.equipos = (d.equipos || []).map((e, i) => ({ id: i + 1, nombre: String(e.nombre || 'Equipo'), valor: parseFloat(e.valor) || 0, unidad: ['W', 'kW', 'A', 'HP'].includes(e.unidad) ? e.unidad : 'W', voltaje: e.voltaje === 240 ? 240 : 120, cantidad: parseInt(e.cantidad, 10) || 1 }));
   } else {
     cargas.forEach(c => {
-      const w = (parseFloat(c.potencia) || 0) * (parseFloat(c.cantidad) || 1);
-      if (w > 0) b.equipos.push({ id: b.equipos.length + 1, nombre: c.desc || 'Carga', valor: w, unidad: 'W', voltaje: c.sistema === 'mono2f' || c.sistema === 'tri' || c.voltaje > 130 ? 240 : 120 });
+      const w = parseFloat(c.potencia) || 0, cantidad = Math.min(500, Math.max(1, Math.round(parseFloat(c.cantidad) || 1)));
+      if (w > 0) b.equipos.push({ id: b.equipos.length + 1, nombre: c.desc || 'Carga', valor: w, unidad: 'W', voltaje: c.sistema === 'mono2f' || c.sistema === 'tri' || c.voltaje > 130 ? 240 : 120, cantidad });
     });
   }
   return b;
@@ -334,8 +357,8 @@ function balInforme() {
   return {
     r, fecha: new Date().toLocaleDateString('es-EC', { day: '2-digit', month: 'long', year: 'numeric' }),
     datos: [['Proyecto', bal.nombre.trim() || 'Sin nombre'], ['Cliente', bal.cliente.trim() || '-'], ['Ubicación', bal.ubicacion.trim() || '-'], ['Sistema', 'Monofásico 3 hilos, 120/240 V (L1, L2, N)']],
-    cabeza: ['N°', 'Circuito', 'Puntos', 'Voltaje', 'Potencia (W)', 'Corriente (A)', 'Breaker', 'Cable THHN', 'L1 (W)', 'L2 (W)', 'Observación'],
-    filas: r.cs.map(c => [c.n, c.desc, c.puntos ?? '-', c.v + ' V', balNum(c.w), balNum(c.i, 1), balBreakerTxt(c), c.awg ? c.awg + ' AWG' : '-', n(c.l1), n(c.l2), c.notas.join('. ')].map(String)),
+    cabeza: ['N°', 'Circuito', 'Cantidad', 'Voltaje', 'Potencia (W)', 'Corriente (A)', 'Breaker', 'Cable THHN', 'L1 (W)', 'L2 (W)', 'Observación'],
+    filas: r.cs.map(c => [c.n, c.desc, c.puntos, c.v + ' V', balNum(c.w), balNum(c.i, 1), balBreakerTxt(c), c.awg ? c.awg + ' AWG' : '-', n(c.l1), n(c.l2), c.notas.join('. ')].map(String)),
     pie: ['', 'TOTAL INSTALADO', '', '', balNum(r.total), '', '', '', balNum(r.L1), balNum(r.L2), ''],
     resumen: [
       ['Potencia L1', `${balNum(r.L1)} W (${balNum(r.i1, 1)} A)`], ['Potencia L2', `${balNum(r.L2)} W (${balNum(r.i2, 1)} A)`],
@@ -386,7 +409,7 @@ async function balPDF() {
       head: [f.cabeza], body: f.filas, foot: [f.pie], showFoot: 'lastPage', startY: 50, margin: { left: m, right: m, bottom: 16, top: 14 }, theme: 'grid',
       styles: { fontSize: 8.5, cellPadding: 1.9, textColor: negro, lineColor: [210, 210, 210], lineWidth: .1, valign: 'middle' },
       headStyles: { fillColor: [18, 23, 41], textColor: 255, halign: 'center' }, footStyles: { fillColor: [255, 246, 204], textColor: negro, fontStyle: 'bold' },
-      columnStyles: { 0: { ...cen, cellWidth: 9 }, 2: { ...cen, cellWidth: 14 }, 3: { ...cen, cellWidth: 16 }, 4: der, 5: der, 6: cen, 7: cen, 8: der, 9: der, 10: { cellWidth: 48 } },
+      columnStyles: { 0: { ...cen, cellWidth: 9 }, 2: { ...cen, cellWidth: 17 }, 3: { ...cen, cellWidth: 16 }, 4: der, 5: der, 6: cen, 7: cen, 8: der, 9: der, 10: { cellWidth: 48 } },
       didParseCell: d => { if (d.section === 'foot' && [4, 8, 9].includes(d.column.index)) d.cell.styles.halign = 'right'; },
     });
     let y = doc.lastAutoTable.finalY + 8;
